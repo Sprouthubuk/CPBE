@@ -60,6 +60,7 @@ class LaunchPlan extends Command
         };
 
         $create = function (bool $write) use ($rows, $pounds, $time, $onDay, $start, $dir, &$problems, &$made, &$skipped) {
+            $slugs = [];
             foreach ($rows as $i => $r) {
                 $line = $i + 2;
                 $title = trim($r['title'] ?? '');
@@ -84,15 +85,21 @@ class LaunchPlan extends Command
                     }
                 }
                 $price = $pounds($r['price'] ?? '');
+                $slug = Str::slug(str_replace(['£', '&'], ['', 'and'], $title));
+                $sameAs = $slug !== '' ? ($slugs[$slug] ?? null) : null;
+                $slugs[$slug] ??= $line;
                 $max = (int) ($r['max_tickets'] ?? 0);
                 $game = trim($r['game'] ?? '') ?: null;
                 $why = array_filter([
                     $title === '' ? 'no title' : null,
+                    $title !== '' && $slug === '' ? 'the title needs letters or numbers' : null,
+                    $sameAs ? "same address as row {$sameAs}" : null,
                     ! in_array($type, ['draw', 'instant'], true) ? 'type must be draw or instant' : null,
                     ! $closes ? ($byDay ? 'closes_day needs --start (and a number from 1)' : 'closes_at is not a date') : null,
                     $prizeProblem,
                     $prizes !== null && $type !== 'instant' ? 'a prize table is for instant wins only' : null,
                     ! $byDay && trim($r['opens_at'] ?? '') !== '' && ! $opens ? 'opens_at is not a date' : null,
+                    $closes && $closes->isPast() ? 'closes in the past' : null,
                     $closes && $opens && $opens->gte($closes) ? 'opens after it closes' : null,
                     ! $price || $price < 1 ? 'no price' : null,
                     $max < 1 ? 'no max_tickets' : null,
@@ -103,7 +110,6 @@ class LaunchPlan extends Command
 
                     continue;
                 }
-                $slug = Str::slug(str_replace(['£', '&'], ['', 'and'], $title));
                 if (Competition::query()->where('slug', $slug)->exists()) {
                     $skipped++;
                     $write && $this->line("Row {$line}: \"{$title}\" is already there, left as it is.");

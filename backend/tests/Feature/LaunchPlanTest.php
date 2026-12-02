@@ -43,6 +43,21 @@ class LaunchPlanTest extends TestCase
         $this->assertSame(0, Competition::query()->count());
     }
 
+    public function test_rows_closing_in_the_past_or_repeating_a_title_load_nothing(): void
+    {
+        $past = now('Europe/London')->subDay()->format('d/m/Y');
+        $d = now('Europe/London')->addDays(5)->format('d/m/Y');
+        $f = $this->file("Old Cash,draw,Cash,1,100,,,{$past} 21:00,Cash,50,50,,,80,\n"
+            ."New Cash,draw,Cash,1,100,,,{$d} 21:00,Cash,50,50,,,80,\n"
+            ."New Cash!,draw,Cash,1,100,,,{$d} 21:00,Cash,50,50,,,80,\n"
+            ."£££,draw,Cash,1,100,,,{$d} 21:00,Cash,50,50,,,80,\n");
+        $this->artisan('platform:launch-plan', ['file' => $f])->assertFailed()
+            ->expectsOutputToContain('Row 2 (Old Cash): closes in the past')
+            ->expectsOutputToContain('Row 4 (New Cash!): same address as row 3')
+            ->expectsOutputToContain('Row 5 (£££): the title needs letters or numbers');
+        $this->assertSame(0, Competition::query()->count());
+    }
+
     public function test_the_shipped_launch_plan_loads_by_day_number_with_its_instant_prize_tables(): void
     {
         $file = resource_path('launch/launch-plan.csv');
