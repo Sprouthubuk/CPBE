@@ -64,6 +64,10 @@ To log envelopes, open **Competitions → Postal Entries**.
   on their envelope. A CSV with `reference,received_at` (and an optional envelope `id`) matches them without an email.
   The postal entry provider can also send them straight in (needs `POSTAL_PROVIDER_TOKEN`).
 
+- **Your provider's own file:** set its layout up once in **Postal File Formats** (which column holds the reference or
+  email, the date and time, its envelope id, the separator and any unusual date format). Then choose it under "File
+  layout" when importing. A repeated envelope id is never entered twice.
+
 Every envelope is recorded as entered or refused, with the reason.
 
 ## Players and wallets
@@ -117,6 +121,13 @@ printable page with everything about the order. Save it as a PDF from the browse
   software.
 - **Player Protection** (Players & Money): signs of harm the system has spotted (big spending, many top-ups, many
   cards, back from a break, limit raised or reached). Review each one; put the account on hold if needed.
+
+## Launch Competitions
+
+The first 30 days (SOW 3.2) are in `backend/resources/launch/`. Once the prizes and dates are approved, run
+`php artisan platform:launch-plan resources/launch/launch-plan.csv --start=<launch date>` on the server. This creates every
+competition as an unpublished draft with its plan saved, and gives each instant win its prizes. `--dry-run` checks the
+file first. Add images and wording to each draft, then publish it.
 
 ## Competitions: pricing, members and plain information
 

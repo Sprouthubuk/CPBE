@@ -6,7 +6,7 @@ namespace App\Support;
 final class Csv
 {
     /** @return list<array<string, string>> */
-    public static function rows(string $text, int $max = 5000): array
+    public static function rows(string $text, int $max = 5000, string $delimiter = ','): array
     {
         $text = preg_replace('/^\xEF\xBB\xBF/', '', $text) ?? $text; // Excel's byte-order mark
         $lines = preg_split('/\r\n|\n|\r/', trim($text)) ?: [];
@@ -16,7 +16,7 @@ final class Csv
             if (trim($line) === '') {
                 continue;
             }
-            $cells = array_map('trim', str_getcsv($line, ',', '"', ''));
+            $cells = array_map('trim', str_getcsv($line, $delimiter, '"', ''));
             if ($head === null) {
                 $head = array_map(fn ($h) => strtolower(str_replace([' ', '-'], '_', $h)), $cells);
 

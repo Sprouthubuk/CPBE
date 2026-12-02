@@ -1,8 +1,8 @@
 # CPBE — bespoke competition platform
 
 The RaffleLabs Bespoke Package build for Hamid Reza Mousavizadeh's UK prize competition business
-(brand and domain to be confirmed). Started from the Sprout Hub competition engine; scope is the SOW of
-16 November 2026, mapped to the code in `docs/scope.md`.
+(brand and domain to be confirmed). Started from the Sprout Hub competition engine; scope is the final SOW and
+Terms of 1 December 2026, mapped to the code in `docs/scope.md`.
 
 | Folder | What |
 | --- | --- |
@@ -12,7 +12,7 @@ The RaffleLabs Bespoke Package build for Hamid Reza Mousavizadeh's UK prize comp
 | `docs/api.md` | The contract between them |
 | `docs/scope.md` | Each SOW deliverable and where it lives |
 | `docs/admin-guide.md` | The written admin guide (SOW 3.4) |
-| `deploy/` | Laravel Forge: nginx routing, deploy script, Astro daemon |
+| `deploy/` | Laravel Forge: nginx routing, deploy script, Astro daemon; backups, restore, handover and moving host (`deploy/README.md`) |
 
 ## Run it locally
 
