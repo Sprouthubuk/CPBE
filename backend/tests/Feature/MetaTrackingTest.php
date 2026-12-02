@@ -213,7 +213,7 @@ class MetaTrackingTest extends TestCase
 
     public function test_the_hashes_follow_metas_normalising_rules(): void
     {
-        $u = $this->player(['first_name' => " Zoë-Ann ", 'phone' => '+44 (0)7700 900123', 'postcode' => 'sw1a 1aa']);
+        $u = $this->player(['first_name' => ' Zoë-Ann ', 'phone' => '+44 (0)7700 900123', 'postcode' => 'sw1a 1aa']);
         $d = MetaEvents::userData($u);
         $this->assertSame([hash('sha256', 'zoëann')], $d['fn']);
         $this->assertSame([hash('sha256', 'sw1a1')], $d['zp']);

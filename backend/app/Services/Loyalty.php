@@ -13,6 +13,7 @@ use App\Models\LoyaltyTier;
 use App\Models\Order;
 use App\Models\User;
 use App\Models\Voucher;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -344,7 +345,7 @@ class Loyalty
             LoyaltyEntry::query()->create(['user_id' => $userId, 'loyalty_programme_id' => $p->id, 'points' => $points, 'kind' => $kind,
                 'reason' => Str::limit($reason, 160, ''), 'reference' => $reference, 'order_id' => $orderId,
                 'expires_at' => $expires && $points > 0 && $p->expiry_days ? now()->addDays($p->expiry_days) : null]);
-        } catch (\Illuminate\Database\UniqueConstraintViolationException) {
+        } catch (UniqueConstraintViolationException) {
             return false;
         }
 

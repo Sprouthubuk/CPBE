@@ -2,6 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\IdCheck;
+use App\Models\User;
+use Filament\Auth\MultiFactor\App\AppAuthentication;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /** Checks added by the security and compliance audit (docs/audit.md). */
@@ -23,14 +27,14 @@ class AuditTest extends TestCase
 
     public function test_only_admins_who_check_id_can_open_a_players_id_documents(): void
     {
-        \Illuminate\Support\Facades\Storage::fake('local');
+        Storage::fake('local');
         $u = $this->player();
-        \Illuminate\Support\Facades\Storage::disk('local')->put('id-checks/'.$u->id.'/p.jpg', 'x');
-        $check = \App\Models\IdCheck::query()->create(['user_id' => $u->id, 'photo_path' => 'id-checks/'.$u->id.'/p.jpg', 'address_path' => 'id-checks/'.$u->id.'/p.jpg']);
+        Storage::disk('local')->put('id-checks/'.$u->id.'/p.jpg', 'x');
+        $check = IdCheck::query()->create(['user_id' => $u->id, 'photo_path' => 'id-checks/'.$u->id.'/p.jpg', 'address_path' => 'id-checks/'.$u->id.'/p.jpg']);
         foreach (['marketing' => 403, 'finance' => 403, 'support' => 200, 'manager' => 200, 'admin' => 200] as $role => $status) {
-            $a = \App\Models\User::factory()->admin()->create();
+            $a = User::factory()->admin()->create();
             $a->forceFill(['admin_role' => $role])->save();
-            $a->saveAppAuthenticationSecret(app(\Filament\Auth\MultiFactor\App\AppAuthentication::class)->generateSecret());
+            $a->saveAppAuthenticationSecret(app(AppAuthentication::class)->generateSecret());
             $this->actingAs($a->refresh())->get(route('admin.id-check-file', [$check, 'photo']))->assertStatus($status);
         }
     }

@@ -4,6 +4,8 @@ namespace Database\Seeders;
 
 use App\Models\BundleTier;
 use App\Models\Competition;
+use App\Models\LoyaltyProgramme;
+use App\Models\MembershipTier;
 use App\Models\Page;
 use App\Models\Setting;
 use App\Models\User;
@@ -67,10 +69,9 @@ class DemoSeeder extends Seeder
         $make(['slug' => 'pro-dartboard-bundle', 'title' => 'Pro Dartboard Bundle', 'type' => 'draw', 'image' => 'competitions/board.webp', 'price_pence' => 49,
             'end_prize_name' => 'Pro Dartboard & Surround', 'end_prize_value_pence' => 6000, 'cash_alternative_pence' => 5000, 'max_tickets' => 999, 'max_per_person' => 999, 'bundles_enabled' => true, 'max_bundle_share_pct' => 10, 'prize_cost_pence' => 4000]);
 
-
         // Sample loyalty programme and membership tiers (SOW 2.11, 2.12), so their pages have something to show.
-        if (! \App\Models\LoyaltyProgramme::query()->exists()) {
-            $club = \App\Models\LoyaltyProgramme::query()->create(['name' => 'Rewards Club', 'active' => true, 'points_per_pound' => 10, 'expiry_days' => 365,
+        if (! LoyaltyProgramme::query()->exists()) {
+            $club = LoyaltyProgramme::query()->create(['name' => 'Rewards Club', 'active' => true, 'points_per_pound' => 10, 'expiry_days' => 365,
                 'description' => 'Earn points on every order and swap them for credit and free entries.']);
             $club->tiers()->createMany([['name' => 'Bronze', 'threshold_points' => 0, 'multiplier_pct' => 100, 'benefits' => 'Standard points'],
                 ['name' => 'Silver', 'threshold_points' => 2000, 'multiplier_pct' => 125, 'benefits' => '1.25x points'],
@@ -79,10 +80,10 @@ class DemoSeeder extends Seeder
                 ['name' => '5 Free Entries', 'type' => 'free_entries', 'points_cost' => 1500, 'tickets' => 5]]);
             $club->bonusEvents()->create(['kind' => 'signup', 'points' => 100]);
         }
-        if (! \App\Models\MembershipTier::query()->exists()) {
-            \App\Models\MembershipTier::query()->create(['name' => 'Silver', 'price_pence' => 999, 'active' => true, 'sort' => 1,
+        if (! MembershipTier::query()->exists()) {
+            MembershipTier::query()->create(['name' => 'Silver', 'price_pence' => 999, 'active' => true, 'sort' => 1,
                 'monthly_free_tickets' => 10, 'monthly_bonus_credit_pence' => 200, 'loyalty_bonus_pct' => 25, 'description' => 'Free entries and credit every month.']);
-            \App\Models\MembershipTier::query()->create(['name' => 'Gold', 'price_pence' => 1999, 'active' => true, 'sort' => 2,
+            MembershipTier::query()->create(['name' => 'Gold', 'price_pence' => 1999, 'active' => true, 'sort' => 2,
                 'monthly_free_tickets' => 25, 'monthly_bonus_credit_pence' => 500, 'early_access_hours' => 24, 'loyalty_bonus_pct' => 50]);
         }
 

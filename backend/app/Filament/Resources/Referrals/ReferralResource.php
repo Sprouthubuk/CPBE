@@ -6,6 +6,7 @@ use App\Filament\Resources\Referrals\Pages\ListReferrals;
 use App\Models\AdminAction;
 use App\Models\Referral;
 use App\Services\Referrals;
+use App\Support\Roles;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
@@ -26,7 +27,7 @@ class ReferralResource extends Resource
     /** Admin roles (App\Support\Roles): the marketing area. */
     public static function canAccess(): bool
     {
-        return \App\Support\Roles::allows('marketing');
+        return Roles::allows('marketing');
     }
 
     protected static ?string $model = Referral::class;

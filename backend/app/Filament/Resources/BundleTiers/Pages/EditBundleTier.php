@@ -8,5 +8,4 @@ use Filament\Resources\Pages\EditRecord;
 class EditBundleTier extends EditRecord
 {
     protected static string $resource = BundleTierResource::class;
-
 }

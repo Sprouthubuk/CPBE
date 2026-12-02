@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Filament\Resources\Competitions\CompetitionResource;
 use App\Support\GameIds;
+use App\Support\Roles;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -17,7 +18,7 @@ class Games extends Page
     /** Admin roles (App\Support\Roles): the content area. */
     public static function canAccess(): bool
     {
-        return \App\Support\Roles::allows('content');
+        return Roles::allows('content');
     }
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedPuzzlePiece;

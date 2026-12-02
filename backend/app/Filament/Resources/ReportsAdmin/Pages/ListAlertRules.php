@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ReportsAdmin\Pages;
 
 use App\Filament\Resources\ReportsAdmin\AlertRuleResource;
+use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 
 class ListAlertRules extends ListRecords
@@ -11,6 +12,6 @@ class ListAlertRules extends ListRecords
 
     protected function getHeaderActions(): array
     {
-        return [\Filament\Actions\CreateAction::make()];
+        return [CreateAction::make()];
     }
 }

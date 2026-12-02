@@ -2,14 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\RefusedException;
 use App\Models\BundleTier;
 use App\Models\Competition;
-use App\Models\VaultCase;
 use App\Models\Order;
 use App\Models\Setting;
+use App\Models\VaultCase;
 use App\Services\CompetitionState;
-use App\Services\VaultCases;
 use App\Services\VaultCasePacker;
+use App\Services\VaultCases;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -237,7 +238,7 @@ class VaultCaseTest extends TestCase
             try {
                 $b = $boxes->build(1000, 'surprise', null, null, $seed);
                 $held += ($b->lineFor($tight->id)['paid'] ?? 0) + ($b->lineFor($tight->id)['free'] ?? 0) + ($b->lineFor($tight->id)['bonus'] ?? 0);
-            } catch (\App\Exceptions\RefusedException) {
+            } catch (RefusedException) {
             }
         }
         $this->assertLessThanOrEqual(40, $held, 'boxes never hold more than the draw has');

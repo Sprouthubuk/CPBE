@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\MarketingSync;
+use App\Services\Memberships;
 use Database\Factories\UserFactory;
 use Filament\Auth\MultiFactor\App\Concerns\InteractsWithAppAuthentication;
 use Filament\Auth\MultiFactor\App\Concerns\InteractsWithAppAuthenticationRecovery;
@@ -17,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 
 class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery, HasName, MustVerifyEmail
 {
@@ -63,19 +66,19 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         // SOW 3.3: the email and SMS platforms follow each player's consent and details.
         static::created(function (User $u) {
             if (! $u->is_admin && ($u->marketing_email || $u->marketing_sms)) {
-                \Illuminate\Support\Facades\DB::afterCommit(fn () => app(\App\Services\MarketingSync::class)->contact($u));
+                DB::afterCommit(fn () => app(MarketingSync::class)->contact($u));
             }
         });
         static::updated(function (User $u) {
             if (! $u->is_admin && $u->wasChanged(['marketing_email', 'marketing_sms', 'first_name', 'last_name', 'phone', 'email', 'self_excluded_until'])) {
-                \Illuminate\Support\Facades\DB::afterCommit(fn () => app(\App\Services\MarketingSync::class)->contact($u));
+                DB::afterCommit(fn () => app(MarketingSync::class)->contact($u));
             }
         });
         // Self-exclusion, a break, a hold or a closed account ends a membership at once: no more charges (SOW 2.8, 2.12).
         static::updated(function (User $u) {
             foreach (['self_excluded_until' => 'self-excluded', 'cool_off_until' => 'took a break', 'on_hold_at' => 'account on hold', 'closed_at' => 'account closed'] as $col => $why) {
-                if ($u->wasChanged($col) && $u->$col !== null && (! $u->$col instanceof \DateTimeInterface || $u->$col > now())) {
-                    app(\App\Services\Memberships::class)->stopFor($u, $why);
+                if ($u->wasChanged($col) && $u->$col !== null && (! $u->$col instanceof \DateTimeInterface || now() < $u->$col)) {
+                    app(Memberships::class)->stopFor($u, $why);
 
                     return;
                 }

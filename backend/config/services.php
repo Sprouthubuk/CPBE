@@ -79,7 +79,6 @@ return [
         'api_key' => env('CASHFLOWS_API_KEY'),
     ],
 
-
     // SOW 2.19: the AI pricing assistant (Claude). Only competition-level figures are sent.
     'anthropic' => [
         'key' => env('ANTHROPIC_API_KEY', ''),

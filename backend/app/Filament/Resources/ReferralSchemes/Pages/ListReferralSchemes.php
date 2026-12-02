@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ReferralSchemes\Pages;
 
 use App\Filament\Resources\ReferralSchemes\ReferralSchemeResource;
+use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 
 class ListReferralSchemes extends ListRecords
@@ -11,6 +12,6 @@ class ListReferralSchemes extends ListRecords
 
     protected function getHeaderActions(): array
     {
-        return [\Filament\Actions\CreateAction::make()];
+        return [CreateAction::make()];
     }
 }

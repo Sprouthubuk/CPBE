@@ -2,11 +2,13 @@
 
 namespace App\Filament\Pages;
 
+use App\Models\AdminAction;
 use App\Models\Competition;
 use App\Models\Setting;
 use App\Services\ProfitPlanner as Planner;
 use App\Support\Roles;
 use BackedEnum;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 
@@ -44,7 +46,7 @@ class ProfitPlanner extends Page
     {
         $c = $this->planFor ? Competition::query()->find($this->planFor) : null;
         if (! $c || ! isset($this->options[$i])) {
-            \Filament\Notifications\Notification::make()->warning()->title('Choose the competition to save the plan to first.')->send();
+            Notification::make()->warning()->title('Choose the competition to save the plan to first.')->send();
 
             return;
         }
@@ -53,8 +55,8 @@ class ProfitPlanner extends Page
         $c->forceFill(['plan' => ['option' => (string) ($this->options[$i]['name'] ?? 'Option'), 'inputs' => $in, 'expectedSellPct' => $r['expected']['pct'],
             'expectedSold' => $r['expected']['sold'], 'expectedRevenue' => $r['expected']['revenue'], 'expectedProfit' => $r['expected']['profit'],
             'savedAt' => now()->toIso8601ZuluString(), 'savedBy' => auth()->id()]])->save();
-        \App\Models\AdminAction::record(auth()->user(), 'competition.plan_saved', (string) $c->id, null, ['option' => $this->options[$i]['name'] ?? null, 'expectedProfit' => $r['expected']['profit']]);
-        \Filament\Notifications\Notification::make()->success()->title('Saved as the plan for '.$c->title)->send();
+        AdminAction::record(auth()->user(), 'competition.plan_saved', (string) $c->id, null, ['option' => $this->options[$i]['name'] ?? null, 'expectedProfit' => $r['expected']['profit']]);
+        Notification::make()->success()->title('Saved as the plan for '.$c->title)->send();
     }
 
     public function mount(): void

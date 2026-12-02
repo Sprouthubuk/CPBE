@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\AdminAction;
 use App\Models\Competition;
+use App\Models\Setting;
 use App\Models\User;
 use App\Support\GameIds;
 use Illuminate\Support\Facades\DB;
@@ -63,7 +64,7 @@ final class Publishing
             }
             // Voluntary Code 1.10: instant wins must never be the majority of the competitions running.
             [$instant, $all] = self::running();
-            if (\App\Models\Setting::bool('code_instant_majority_guard') && ($instant + 1) * 2 > $all + 1) {
+            if (Setting::bool('code_instant_majority_guard') && ($instant + 1) * 2 > $all + 1) {
                 $p[] = 'Instant wins can’t be more than half of the competitions running (Voluntary Code 1.10): there are '.$instant.' instant wins and '.($all - $instant).' draws open. Publish a draw first.';
             }
         } elseif (! $c->end_prize_name) {

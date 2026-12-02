@@ -45,7 +45,9 @@ class MembershipResource extends Resource
         return $table->defaultSort('id', 'desc')->modifyQueryUsing(fn ($query) => $query->with(['user', 'tier', 'pendingTier'])->where('status', '!=', 'pending'))->columns([
             TextColumn::make('user.email')->label('Player')->searchable(),
             TextColumn::make('tier.name')->label('Tier'),
-            TextColumn::make('status')->badge()->color(fn (string $state) => match ($state) { 'active' => 'success', 'past_due' => 'warning', default => 'gray' }),
+            TextColumn::make('status')->badge()->color(fn (string $state) => match ($state) {
+                'active' => 'success', 'past_due' => 'warning', default => 'gray'
+            }),
             TextColumn::make('pay_with')->label('Pays by'),
             TextColumn::make('current_period_end')->label('Renews / ends')->dateTime('j M Y', 'Europe/London'),
             IconColumn::make('cancel_at_period_end')->boolean()->label('Ending'),

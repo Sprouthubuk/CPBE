@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\OrderLine;
 use App\Models\User;
 use App\Notifications\AbandonedCheckout;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
@@ -143,7 +144,7 @@ class Conversion
     }
 
     /** Revenue and estimated profit each tool brought in. @return list<array{via: string, orders: int, revenue: int}> */
-    public function toolReport(\Illuminate\Support\Carbon $from, \Illuminate\Support\Carbon $to): array
+    public function toolReport(Carbon $from, Carbon $to): array
     {
         return OrderLine::query()->whereNotNull('via')->whereHas('order', fn ($q) => $q->where('status', 'paid')->whereBetween('paid_at', [$from, $to]))
             ->get(['order_id', 'via', 'line_pence'])->groupBy('via')

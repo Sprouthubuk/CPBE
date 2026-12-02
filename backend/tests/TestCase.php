@@ -22,7 +22,7 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
         Setting::put('sales_open', '1');
-        \App\Payments\FakeGateway::$recurringResult = 'paid';
+        FakeGateway::$recurringResult = 'paid';
         // Most tests publish instant wins on their own; CodeComplianceTest turns the Voluntary Code 1.10 guard back on.
         Setting::put('code_instant_majority_guard', '0');
         // Requests come from the Astro site, so Sanctum treats them as first-party (cookie session).

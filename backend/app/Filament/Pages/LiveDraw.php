@@ -6,6 +6,7 @@ use App\Models\AdminAction;
 use App\Models\Competition;
 use App\Services\CompetitionState;
 use App\Services\EndPrizeRules;
+use App\Support\Roles;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -18,6 +19,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Sprouthub\Verity\Engine\VerityException;
 use Sprouthub\Verity\Facades\Verity;
 use Sprouthub\Verity\Services\BeaconNotReady;
 
@@ -32,7 +34,7 @@ class LiveDraw extends Page implements HasTable
 
     public static function canAccess(): bool
     {
-        return \App\Support\Roles::allows('competitions');
+        return Roles::allows('competitions');
     }
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedVideoCamera;
@@ -62,7 +64,9 @@ class LiveDraw extends Page implements HasTable
                 TextColumn::make('title')->wrap(),
                 TextColumn::make('closes_at')->label('Closes')->dateTime('D j M, H:i', 'Europe/London'),
                 TextColumn::make('status')->state(fn (Competition $c) => $state->status($c))->badge()
-                    ->color(fn ($state) => match ($state) { 'drawn' => 'success', 'closed' => 'warning', default => 'gray' }),
+                    ->color(fn ($state) => match ($state) {
+                        'drawn' => 'success', 'closed' => 'warning', default => 'gray'
+                    }),
             ])
             ->recordActions([
                 Action::make('draw')->label('Draw now')->icon(Heroicon::OutlinedSparkles)->color('primary')
@@ -83,7 +87,7 @@ class LiveDraw extends Page implements HasTable
             Notification::make()->warning()->title('Not yet')->body('The drand round Verity committed to isn’t out yet. Try again in a few seconds.')->send();
 
             return;
-        } catch (\Sprouthub\Verity\Engine\VerityException $e) {
+        } catch (VerityException $e) {
             Notification::make()->danger()->title('Not drawn')->body($e->getMessage())->send();
 
             return;

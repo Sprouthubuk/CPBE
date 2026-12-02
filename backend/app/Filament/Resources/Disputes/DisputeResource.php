@@ -58,7 +58,9 @@ class DisputeResource extends Resource
             TextColumn::make('reason')->limit(40),
             TextColumn::make('respond_by')->date('j M Y')->placeholder('—')->color(fn (Dispute $d) => $d->respond_by?->isPast() && $d->status === 'open' ? 'danger' : null),
             TextColumn::make('status')->badge()->formatStateUsing(fn ($state) => Dispute::STATUSES[$state] ?? $state)
-                ->color(fn (string $state) => match ($state) { 'won' => 'success', 'lost', 'accepted' => 'danger', default => 'warning' }),
+                ->color(fn (string $state) => match ($state) {
+                    'won' => 'success', 'lost', 'accepted' => 'danger', default => 'warning'
+                }),
         ])->filters([
             SelectFilter::make('status')->options(Dispute::STATUSES),
         ])->recordActions([

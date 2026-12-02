@@ -6,6 +6,7 @@ use App\Filament\Resources\PricingRecommendations\Pages\ListPricingRecommendatio
 use App\Models\AdminAction;
 use App\Models\BundleTier;
 use App\Models\PricingRecommendation;
+use App\Models\Setting;
 use App\Models\User;
 use App\Services\PriceRules;
 use App\Services\PricingAssistant;
@@ -138,7 +139,7 @@ class PricingAssistantTest extends TestCase
         $this->artisan('platform:pricing-assistant');
         $this->assertSame(['superseded', 'pending'], PricingRecommendation::query()->orderBy('id')->pluck('status')->all());
 
-        \App\Models\Setting::put('pricing_assistant_scheduled', '0');
+        Setting::put('pricing_assistant_scheduled', '0');
         $this->travel(2)->hours();
         $this->artisan('platform:pricing-assistant');
         $this->assertSame(2, PricingRecommendation::query()->count());

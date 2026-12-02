@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Models\AdminAction;
 use App\Models\HarmFlag;
+use App\Support\Roles;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -30,7 +31,7 @@ class PlayerProtection extends Page implements HasTable
 
     public static function canAccess(): bool
     {
-        return \App\Support\Roles::allows('players');
+        return Roles::allows('players');
     }
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedShieldCheck;

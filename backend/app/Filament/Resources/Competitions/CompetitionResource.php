@@ -8,11 +8,15 @@ use App\Filament\Resources\Competitions\Pages\ListCompetitions;
 use App\Filament\Support\Money;
 use App\Models\BundleTier;
 use App\Models\Competition;
+use App\Models\CompetitionPriceRule;
+use App\Models\MembershipTier;
+use App\Models\Setting;
 use App\Services\Bundles;
-use App\Services\PromoCap;
 use App\Services\CompetitionState;
+use App\Services\PromoCap;
 use App\Services\Publishing;
 use App\Support\GameIds;
+use App\Support\Roles;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -44,7 +48,7 @@ class CompetitionResource extends Resource
     /** Admin roles (App\Support\Roles): the competitions area. */
     public static function canAccess(): bool
     {
-        return \App\Support\Roles::allows('competitions');
+        return Roles::allows('competitions');
     }
 
     protected static ?string $model = Competition::class;
@@ -86,18 +90,18 @@ class CompetitionResource extends Resource
                 Textarea::make('description')->rows(4)->columnSpanFull(),
                 Textarea::make('how_to_play')->rows(3)->columnSpanFull(),
                 Select::make('members_only_tier_ids')->label('Members only (optional)')->multiple()->columnSpanFull()
-                    ->options(fn () => \App\Models\MembershipTier::query()->orderBy('sort')->pluck('name', 'id')->all())
+                    ->options(fn () => MembershipTier::query()->orderBy('sort')->pluck('name', 'id')->all())
                     ->dehydrateStateUsing(fn ($state) => $state ? array_map('intval', $state) : null)
                     ->helperText('Amendment 4: only members of these tiers can buy tickets. The free postal route stays open to everyone, as the law requires.'),
-                TextInput::make('watch_info')->label('How to watch the draw (optional)')->maxLength(200)->placeholder(fn () => \App\Models\Setting::get('draw_watch_default'))->columnSpanFull(),
+                TextInput::make('watch_info')->label('How to watch the draw (optional)')->maxLength(200)->placeholder(fn () => Setting::get('draw_watch_default'))->columnSpanFull(),
                 TextInput::make('stream_url')->label('Live stream link (optional)')->url()->startsWith(['https://'])->maxLength(300)
-                    ->placeholder(fn () => \App\Models\Setting::get('draw_stream_default') ?: 'https://www.facebook.com/…/live')->columnSpanFull()
+                    ->placeholder(fn () => Setting::get('draw_stream_default') ?: 'https://www.facebook.com/…/live')->columnSpanFull()
                     ->helperText('Shown as a "Watch Live" button on the competition page. Empty uses the default in Settings.'),
-                TextInput::make('announce_info')->label('How the winner is announced (optional)')->maxLength(200)->placeholder(fn () => \App\Models\Setting::get('winner_announce_default'))->columnSpanFull(),
+                TextInput::make('announce_info')->label('How the winner is announced (optional)')->maxLength(200)->placeholder(fn () => Setting::get('winner_announce_default'))->columnSpanFull(),
             ]),
             Section::make('Skill Question')->description('Optional, off unless switched on (amendment 6). When on, every paid entry must answer it correctly. The right answer is never shown on the site.')
                 ->columns(2)->columnSpanFull()->components([
-                    \Filament\Forms\Components\Toggle::make('skill_enabled')->label('Ask a skill question on this competition')->default(false)->live()->columnSpanFull(),
+                    Toggle::make('skill_enabled')->label('Ask a skill question on this competition')->default(false)->live()->columnSpanFull(),
                     TextInput::make('skill_question')->label('Question')->maxLength(200)->columnSpanFull()
                         ->visible(fn (Get $get) => (bool) $get('skill_enabled'))
                         ->required(fn (Get $get) => (bool) $get('skill_enabled'))->live(onBlur: true),
@@ -136,7 +140,7 @@ class CompetitionResource extends Resource
                                     }
                                 }]),
                             Toggle::make('is_active')->label('On')->default(true)->inline(false),
-                            Select::make('trigger')->label('Applies')->options(\App\Models\CompetitionPriceRule::TRIGGERS)->default('always')->required()->live(),
+                            Select::make('trigger')->label('Applies')->options(CompetitionPriceRule::TRIGGERS)->default('always')->required()->live(),
                             TextInput::make('trigger_value')->label('N')->integer()->minValue(0)
                                 ->required(fn (Get $get) => $get('trigger') !== 'always')->visible(fn (Get $get) => $get('trigger') !== 'always'),
                             DateTimePicker::make('starts_at')->label('From (optional)')->timezone('Europe/London'),

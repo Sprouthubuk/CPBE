@@ -4,9 +4,10 @@ namespace App\Services;
 
 use App\Models\BundleTier;
 use App\Models\Competition;
-use App\Models\VaultCase;
+use App\Models\Membership;
 use App\Models\PromoCode;
 use App\Models\User;
+use App\Models\VaultCase;
 
 /**
  * Prices a basket from the database only. The browser sends competition ids with a ticket quantity
@@ -54,7 +55,7 @@ final class Pricing
         $competitions = Competition::query()->with(['bundleTiers', 'priceRules'])->whereIn('id', $ids)->get()->keyBy('id');
         $owner = $user?->ownerRef();
         // Amendment 4: the member's tier whose perks apply now (ticket discount, members-only competitions).
-        $m = $user ? \App\Models\Membership::query()->with('tier')->where('user_id', $user->id)->whereIn('status', \App\Models\Membership::CURRENT)->latest('id')->first() : null;
+        $m = $user ? Membership::query()->with('tier')->where('user_id', $user->id)->whereIn('status', Membership::CURRENT)->latest('id')->first() : null;
         $tier = $m && $m->perksOn() ? $m->tier : null;
         $discountPct = (int) ($tier?->ticket_discount_pct ?? 0);
         $out = [];

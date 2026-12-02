@@ -6,8 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Competition;
 use App\Models\VaultCase;
 use App\Services\CompetitionState;
-use App\Services\VaultCases;
 use App\Services\Settings;
+use App\Services\VaultCases;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 

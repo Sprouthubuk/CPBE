@@ -14,12 +14,14 @@ use App\Payments\PaymentGateway;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Sprouthub\Verity\Facades\Verity;
 use Sprouthub\Verity\Models\Competition;
+use Sprouthub\Verity\Models\Entry;
 use Tests\TestCase;
 
 class ApiTest extends TestCase
@@ -376,7 +378,7 @@ class ApiTest extends TestCase
         $c = $this->competition('instant', ['max_tickets' => 40, 'max_per_person' => 40], [['£100 Cash', 10000, 2, 'cash'], ['£5 Credit', 500, 8, 'site_credit']]);
         $this->competition('instant', [], [], false); // not published: no list
         $v = Competition::query()->where('ref', $c->verity_ref)->firstOrFail();
-        $table = \Illuminate\Support\Facades\DB::table('verity_instant_tickets')->where('competition_id', $v->id)->pluck('ticket_number')->sort()->values()->all();
+        $table = DB::table('verity_instant_tickets')->where('competition_id', $v->id)->pluck('ticket_number')->sort()->values()->all();
 
         // Before a single sale: all ten numbers, biggest prize first, none won.
         $list = $this->getJson('/api/competitions/'.$c->slug.'/winning-numbers')->assertOk()->json();
@@ -392,7 +394,7 @@ class ApiTest extends TestCase
         $u = $this->player(['first_name' => 'Amy', 'last_name' => 'Brook']);
         $this->topUp($u, 1000);
         $number = $this->checkout($u, $c, 20)->assertCreated()->json('order.number');
-        $mine = \Sprouthub\Verity\Models\Entry::query()->where('competition_id', $v->id)->pluck('number')->all();
+        $mine = Entry::query()->where('competition_id', $v->id)->pluck('number')->all();
         // Until Amy has played her reveal, her wins are marked won but not named anywhere.
         $early = collect($this->getJson('/api/competitions/'.$c->slug.'/winning-numbers?show=won')->json('data'));
         $this->assertTrue($early->every(fn ($r) => $r['won'] && $r['winnerName'] === null));
@@ -434,7 +436,7 @@ class ApiTest extends TestCase
         $u = $this->player();
         $this->topUp($u, 5000);
         $this->checkout($u, $c, 30)->assertCreated();
-        $numbers = \Sprouthub\Verity\Models\Entry::query()->orderBy('id')->pluck('number')->all();
+        $numbers = Entry::query()->orderBy('id')->pluck('number')->all();
         $this->assertNotSame(range(1, 30), $numbers);
         $this->assertNotSame(range(1, 30), collect($numbers)->sort()->values()->all());
     }

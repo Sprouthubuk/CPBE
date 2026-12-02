@@ -6,6 +6,7 @@ use App\Models\HarmFlag;
 use App\Models\Order;
 use App\Models\Setting;
 use App\Models\User;
+use App\Notifications\AdminAlert;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -22,7 +23,7 @@ final class HarmSignals
             $flag = HarmFlag::query()->firstOrCreate(['key' => $key], ['user_id' => $u->id, 'indicator' => $indicator, 'detail' => mb_substr($detail, 0, 300)]);
             if ($flag->wasRecentlyCreated) {
                 try {
-                    \App\Notifications\AdminAlert::send('Player protection: '.(HarmFlag::INDICATORS[$indicator] ?? $indicator), [$detail], '/admin/player-protection');
+                    AdminAlert::send('Player protection: '.(HarmFlag::INDICATORS[$indicator] ?? $indicator), [$detail], '/admin/player-protection');
                 } catch (\Throwable) {
                 }
             }

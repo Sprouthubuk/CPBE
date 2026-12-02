@@ -85,7 +85,6 @@ final class PlayCheck
         return $paid + $this->inProgress($user);
     }
 
-
     private function inProgress(User $user): int
     {
         return (int) Order::query()->where('user_id', $user->id)->whereIn('status', Order::UNPAID)

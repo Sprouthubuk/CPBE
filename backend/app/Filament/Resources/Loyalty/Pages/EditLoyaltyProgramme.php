@@ -8,5 +8,4 @@ use Filament\Resources\Pages\EditRecord;
 class EditLoyaltyProgramme extends EditRecord
 {
     protected static string $resource = LoyaltyProgrammeResource::class;
-
 }

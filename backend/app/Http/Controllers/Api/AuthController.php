@@ -2,11 +2,12 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Tracking\MetaEvents;
 use App\Http\Controllers\Controller;
 use App\Http\Presenters\AccountPresenter;
 use App\Models\User;
+use App\Services\Loyalty;
 use App\Services\Referrals;
+use App\Tracking\MetaEvents;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\JsonResponse;
@@ -63,7 +64,7 @@ class AuthController extends Controller
         }
         // Refer a Friend: linked now or never. Device and IP are kept only as hashes, for the fraud checks.
         app(Referrals::class)->attach($u, $d['referralCode'] ?? null, $d['deviceId'] ?? null, $r->ip());
-        app(\App\Services\Loyalty::class)->signedUp($u);
+        app(Loyalty::class)->signedUp($u);
         // Where they were going (e.g. the checkout for the tickets they picked): the confirmation link
         // brings them back there, even when it's opened in another tab or browser.
         if (($next = self::safeNext($d['next'] ?? null)) !== null) {

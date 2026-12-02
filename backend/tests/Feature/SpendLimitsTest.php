@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Order;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -23,7 +24,7 @@ class SpendLimitsTest extends TestCase
             ->assertJsonPath('dailyDepositPence', 1000)->assertJsonPath('monthlyDepositPence', 5000)->assertJsonPath('weeklyDepositPence', null);
         $this->payByCard($u, $c, 11)->assertStatus(403)->assertJsonPath('code', 'daily_limit');
         $o = $this->payByCard($u, $c, 10)->assertCreated()->json('order.number');
-        $this->gateway()->settle(\App\Models\Order::query()->where('number', $o)->value('gateway_ref'), 'paid');
+        $this->gateway()->settle(Order::query()->where('number', $o)->value('gateway_ref'), 'paid');
         $this->actingAs($u)->postJson("/api/orders/{$o}/return", [])->assertOk();
         $this->payByCard($u, $c, 1)->assertStatus(403)->assertJsonPath('code', 'daily_limit');
 

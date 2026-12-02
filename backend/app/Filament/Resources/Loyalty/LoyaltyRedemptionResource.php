@@ -53,7 +53,9 @@ class LoyaltyRedemptionResource extends Resource
             TextColumn::make('user.email')->label('Player')->searchable(),
             TextColumn::make('reward.name')->label('Reward'),
             TextColumn::make('points')->numeric(),
-            TextColumn::make('status')->badge()->color(fn (string $state) => match ($state) { 'pending' => 'warning', 'cancelled' => 'gray', default => 'success' }),
+            TextColumn::make('status')->badge()->color(fn (string $state) => match ($state) {
+                'pending' => 'warning', 'cancelled' => 'gray', default => 'success'
+            }),
             TextColumn::make('note')->limit(40)->placeholder('—'),
         ])->filters([
             SelectFilter::make('status')->options(['pending' => 'Waiting', 'done' => 'Done', 'fulfilled' => 'Fulfilled', 'cancelled' => 'Cancelled']),

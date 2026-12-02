@@ -6,11 +6,17 @@ use App\Exceptions\RefusedException;
 use App\Models\AdminAction;
 use App\Models\Competition;
 use App\Models\PostalEntry;
+use App\Models\PostalImportFormat;
+use App\Models\PostalReference;
 use App\Models\User;
+use App\Notifications\PostalEntryEntered;
+use App\Support\Csv;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Sprouthub\Verity\Engine\VerityException;
 use Sprouthub\Verity\Facades\Verity;
+use Sprouthub\Verity\Models\Entry;
 
 /**
  * The free postal route: one envelope, one entry, with the same chance as a paid ticket. The same
@@ -37,11 +43,11 @@ final class Postal
      */
     public function logReference(string $reference, Carbon $receivedAt, ?User $admin, ?string $providerRef = null, string $source = 'provider'): array
     {
-        $code = \App\Models\PostalReference::normalise($reference);
+        $code = PostalReference::normalise($reference);
         if ($providerRef !== null && ($seen = PostalEntry::query()->where('provider_ref', $providerRef)->first())) {
             return ['status' => $seen->status, 'reason' => $seen->reason, 'entry' => $seen, 'duplicate' => true];
         }
-        $ref = $code !== '' ? \App\Models\PostalReference::query()->with(['user', 'competition'])->where('code', $code)->first() : null;
+        $ref = $code !== '' ? PostalReference::query()->with(['user', 'competition'])->where('code', $code)->first() : null;
         if (! $ref) {
             return ['status' => 'unmatched', 'reason' => 'No entrant has that reference.', 'entry' => null];
         }
@@ -84,12 +90,12 @@ final class Postal
             }
 
             $entry = $this->record($c, $user, $receivedAt, $admin, 'entered', null, $group->reference, $meta);
-            $tickets = \Sprouthub\Verity\Models\Entry::query()->where('entry_group_id', $group->id)->orderBy('number')->pluck('number')->map(fn ($n) => (int) $n)->all();
+            $tickets = Entry::query()->where('entry_group_id', $group->id)->orderBy('number')->pluck('number')->map(fn ($n) => (int) $n)->all();
             DB::afterCommit(function () use ($user, $c, $tickets) {
                 try {
-                    $user->notify(new \App\Notifications\PostalEntryEntered($c, $tickets));
+                    $user->notify(new PostalEntryEntered($c, $tickets));
                 } catch (\Throwable $e) {
-                    \Illuminate\Support\Facades\Log::warning('Postal entry email not sent', ['user' => $user->id]);
+                    Log::warning('Postal entry email not sent', ['user' => $user->id]);
                 }
             });
 
@@ -103,10 +109,10 @@ final class Postal
      *
      * @return array{entered: int, refused: int, rows: list<array{line: int, email: string, status: string, reason: ?string}>}
      */
-    public function importCsv(?Competition $c, string $csv, User $admin, ?\App\Models\PostalImportFormat $format = null): array
+    public function importCsv(?Competition $c, string $csv, User $admin, ?PostalImportFormat $format = null): array
     {
         // SOW 2.7: a provider's own layout is turned into the platform's columns first; without one the file uses ours.
-        $rows = \App\Support\Csv::rows($csv, 2000, $format?->delimiter ?? ',');
+        $rows = Csv::rows($csv, 2000, $format?->delimiter ?? ',');
         if ($format) {
             $first = $rows[0] ?? [];
             foreach (array_filter([$format->reference_column ?? $format->email_column, $format->received_column]) as $col) {

@@ -9,6 +9,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Services\Orders;
+use App\Services\Postal;
 use App\Services\Referrals;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -128,7 +129,7 @@ class ReferralsTest extends TestCase
     {
         $r = $this->referrer();
         $f = $this->join($r, 'post@example.com');
-        app(\App\Services\Postal::class)->log($this->draw, $f->email, now(), $this->admin());
+        app(Postal::class)->log($this->draw, $f->email, now(), $this->admin());
         $this->assertSame('pending', $this->ref($f)->status);
     }
 

@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Filament\Support\Daily;
+use App\Support\Roles;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Carbon;
 
@@ -11,7 +12,7 @@ class SalesChart extends ChartWidget
     /** Admin roles (App\Support\Roles): the reports area. */
     public static function canView(): bool
     {
-        return \App\Support\Roles::allows('reports');
+        return Roles::allows('reports');
     }
 
     protected static ?int $sort = 2;

@@ -4,10 +4,11 @@ namespace App\Filament\Pages;
 
 use App\Filament\Support\Money;
 use App\Models\Competition;
-use App\Models\VaultCase;
 use App\Models\OrderLine;
+use App\Models\VaultCase;
 use App\Services\CompetitionState;
 use App\Services\Settings;
+use App\Support\Roles;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -21,7 +22,7 @@ class VaultCaseReport extends Page
     /** Admin roles (App\Support\Roles): the reports area. */
     public static function canAccess(): bool
     {
-        return \App\Support\Roles::allows('reports');
+        return Roles::allows('reports');
     }
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedGift;

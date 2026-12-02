@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Setting;
 use App\Models\WebhookDelivery;
 use App\Models\WebhookEndpoint;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +20,7 @@ final class Webhooks
 
     public static function on(): bool
     {
-        return \App\Models\Setting::bool('feature_platform_api');
+        return Setting::bool('feature_platform_api');
     }
 
     public static function fire(string $event, array $data): void

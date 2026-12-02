@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\PostalEntry;
+use App\Models\PostalImportFormat;
 use App\Models\PostalReference;
+use App\Services\CompetitionState;
 use App\Services\Postal;
 use Tests\TestCase;
 
@@ -47,7 +49,7 @@ class PostalReferencesTest extends TestCase
         $this->assertSame(['entered', true], [$again['status'], $again['duplicate']]);
         $p = PostalEntry::query()->sole();
         $this->assertSame([$u->id, 'provider', $code, null], [$p->user_id, $p->source, $p->reference, $p->logged_by]);
-        $this->assertSame(1, app(\App\Services\CompetitionState::class)->held($c->refresh(), $u->ownerRef()));
+        $this->assertSame(1, app(CompetitionState::class)->held($c->refresh(), $u->ownerRef()));
     }
 
     public function test_the_same_checks_apply_as_a_hand_logged_envelope(): void
@@ -83,7 +85,7 @@ class PostalReferencesTest extends TestCase
         $other = $this->competition('draw');
         $u = $this->player(['email' => 'post@example.com']);
         $code = PostalReference::pretty(PostalReference::for($u, $c)->code);
-        $f = \App\Models\PostalImportFormat::query()->create(['name' => 'Acme Mailroom', 'delimiter' => ';', 'reference_column' => 'Entry Ref',
+        $f = PostalImportFormat::query()->create(['name' => 'Acme Mailroom', 'delimiter' => ';', 'reference_column' => 'Entry Ref',
             'email_column' => 'E-mail', 'received_column' => 'Date In', 'received_time_column' => 'Time In', 'id_column' => 'Item No', 'date_format' => 'd.m.Y']);
         $this->assertSame(['entry_ref', 'e_mail', 'date_in', 'time_in', 'item_no'], [$f->reference_column, $f->email_column, $f->received_column, $f->received_time_column, $f->id_column]);
         $day = now('Europe/London')->subDay();
@@ -105,7 +107,7 @@ class PostalReferencesTest extends TestCase
     public function test_a_format_needs_a_reference_or_email_column(): void
     {
         $this->expectException(\DomainException::class);
-        \App\Models\PostalImportFormat::query()->create(['name' => 'Bad', 'delimiter' => ',', 'received_column' => 'date']);
+        PostalImportFormat::query()->create(['name' => 'Bad', 'delimiter' => ',', 'received_column' => 'date']);
     }
 
     public function test_the_provider_route_is_off_until_a_token_is_set(): void

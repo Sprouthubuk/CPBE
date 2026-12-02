@@ -5,6 +5,7 @@ namespace App\Filament\Widgets;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Filament\Support\Money;
 use App\Models\Order;
+use App\Support\Roles;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
@@ -14,7 +15,7 @@ class LatestOrders extends TableWidget
     /** Admin roles (App\Support\Roles): the orders area. */
     public static function canView(): bool
     {
-        return \App\Support\Roles::allows('orders');
+        return Roles::allows('orders');
     }
 
     protected static ?int $sort = 4;

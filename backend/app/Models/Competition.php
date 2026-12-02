@@ -35,7 +35,7 @@ class Competition extends Model
 
     protected function casts(): array
     {
-        return ['plan' => 'array', 
+        return ['plan' => 'array',
             'presets' => 'array',
             'skill_options' => 'array',
             'tags' => 'array',
@@ -164,7 +164,7 @@ class Competition extends Model
     }
 
     /** Amendment 5: automatic pricing and offer rules, first match wins per setting. */
-    public function priceRules(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function priceRules(): HasMany
     {
         return $this->hasMany(CompetitionPriceRule::class)->orderBy('sort')->orderBy('id');
     }

@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\ApiToken;
+use App\Models\Setting;
 use App\Models\WebhookEndpoint;
 use App\Services\DataExport;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -48,7 +50,7 @@ class DataExportTest extends TestCase
         $this->assertStringNotContainsString('"secret"', $z->getFromName('webhook_endpoints.jsonl'));
         $this->assertSame(1, $manifest['tables']['competitions']['rows']);
         $this->assertStringContainsString($c->slug, $z->getFromName('competitions.jsonl'));
-        $this->assertStringContainsString('exports/', (string) \App\Models\Setting::get('data_export_last'));
+        $this->assertStringContainsString('exports/', (string) Setting::get('data_export_last'));
     }
 
     public function test_a_password_encrypts_the_export_and_a_storage_failure_is_reported(): void
@@ -67,7 +69,7 @@ class DataExportTest extends TestCase
 
     public function test_it_runs_on_the_first_of_each_month(): void
     {
-        $events = collect(app(\Illuminate\Console\Scheduling\Schedule::class)->events())->filter(fn ($e) => str_contains((string) $e->command, 'platform:export-data'));
+        $events = collect(app(Schedule::class)->events())->filter(fn ($e) => str_contains((string) $e->command, 'platform:export-data'));
         $this->assertCount(1, $events);
         $this->assertSame('17 3 1 * *', $events->first()->expression);
     }

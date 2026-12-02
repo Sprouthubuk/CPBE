@@ -6,6 +6,7 @@ use App\Filament\Resources\Pages\Pages\CreatePage;
 use App\Filament\Resources\Pages\Pages\EditPage;
 use App\Filament\Resources\Pages\Pages\ListPages;
 use App\Models\Page;
+use App\Support\Roles;
 use BackedEnum;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\RichEditor;
@@ -23,7 +24,7 @@ class PageResource extends Resource
     /** Admin roles (App\Support\Roles): the content area. */
     public static function canAccess(): bool
     {
-        return \App\Support\Roles::allows('content');
+        return Roles::allows('content');
     }
 
     protected static ?string $model = Page::class;

@@ -2,13 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Resources\Experiments\ExperimentResource;
 use App\Models\CostEntry;
 use App\Models\Experiment;
 use App\Models\ExperimentAssignment;
 use App\Models\Order;
+use App\Models\Setting;
 use App\Models\User;
 use App\Notifications\AbandonedCheckout;
 use App\Services\Conversion;
+use App\Services\MarketingSync;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
@@ -103,7 +106,7 @@ class ConversionTest extends TestCase
         $a = ExperimentAssignment::query()->where('subject', 'u:'.$u->id)->firstOrFail();
         $this->assertNotNull($a->converted_at);
         $this->assertSame(400, $a->revenue_pence);
-        $this->assertStringContainsString('1 bought', \App\Filament\Resources\Experiments\ExperimentResource::results($e));
+        $this->assertStringContainsString('1 bought', ExperimentResource::results($e));
 
         // A consenting visitor is identified by cp_vid.
         $vid = str_repeat('ab', 10);
@@ -137,11 +140,11 @@ class ConversionTest extends TestCase
         Http::fake();
         config(['services.marketing.email_driver' => 'mailchimp', 'services.marketing.email_key' => 'abc-us21', 'services.marketing.email_list' => 'L1']);
         $u = $this->player(['marketing_email' => true, 'email' => 'Mixed@Example.com']);
-        app(\App\Services\MarketingSync::class)->contact($u->refresh(), ['members']);
+        app(MarketingSync::class)->contact($u->refresh(), ['members']);
         Http::assertSent(fn ($r) => $r->method() === 'PUT' && $r->url() === 'https://us21.api.mailchimp.com/3.0/lists/L1/members/'.md5('mixed@example.com') && $r['status'] === 'subscribed');
         Http::assertSent(fn ($r) => str_ends_with($r->url(), '/tags') && $r['tags'][0]['name'] === 'members');
         config(['services.marketing.email_driver' => 'klaviyo', 'services.marketing.email_key' => 'pk_x']);
-        app(\App\Services\MarketingSync::class)->event($u, 'Abandoned Checkout', ['order' => 'CP-1', 'value' => 5]);
+        app(MarketingSync::class)->event($u, 'Abandoned Checkout', ['order' => 'CP-1', 'value' => 5]);
         Http::assertSent(fn ($r) => $r->url() === 'https://a.klaviyo.com/api/events/' && $r->header('Authorization')[0] === 'Klaviyo-API-Key pk_x'
             && $r['data']['attributes']['metric']['data']['attributes']['name'] === 'Abandoned Checkout');
     }
@@ -184,15 +187,15 @@ class ConversionTest extends TestCase
 
     public function test_google_and_weglot_settings_reach_the_site_only_when_valid(): void
     {
-        \App\Models\Setting::put('google_ga4_id', 'G-ABC123XYZ');
-        \App\Models\Setting::put('google_ads_id', 'not-an-id');
-        \App\Models\Setting::put('weglot_api_key', 'wg_0123456789abcdef');
+        Setting::put('google_ga4_id', 'G-ABC123XYZ');
+        Setting::put('google_ads_id', 'not-an-id');
+        Setting::put('weglot_api_key', 'wg_0123456789abcdef');
         $s = $this->getJson('/api/site')->json();
         $this->assertSame('G-ABC123XYZ', $s['google']['ga4Id']);
         $this->assertNull($s['google']['adsId']);
         $this->assertSame(['weglotKey' => 'wg_0123456789abcdef'], $s['translation']);
-        \App\Models\Setting::put('google_ga4_id', null);
-        \App\Models\Setting::put('weglot_api_key', 'bad');
+        Setting::put('google_ga4_id', null);
+        Setting::put('weglot_api_key', 'bad');
         $s = $this->getJson('/api/site')->json();
         $this->assertNull($s['google']);
         $this->assertNull($s['translation']);

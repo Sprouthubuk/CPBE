@@ -4,12 +4,15 @@ namespace App\Services;
 
 use App\Exceptions\RefusedException;
 use App\Models\Competition;
-use App\Models\VaultCase;
+use App\Models\Membership;
+use App\Models\MembershipTier;
 use App\Models\Order;
 use App\Models\PromoCode;
 use App\Models\User;
+use App\Models\VaultCase;
 use App\Notifications\OrderReceipt;
 use App\Payments\PaymentGateway;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -113,7 +116,7 @@ final class Orders
      * whole order before anything is taken. Returns competition id => the answer given, to keep on the line.
      *
      * @param  array<int, array<string, mixed>>  $lines
-     * @param  \Illuminate\Support\Collection<string, Competition>  $competitions
+     * @param  Collection<string, Competition>  $competitions
      * @return array<string, int>
      */
     private function skillAnswers(array $lines, $competitions): array
@@ -160,7 +163,7 @@ final class Orders
      * A membership payment (SOW 2.12): $payWith wallet (cash and winnings, never bonus credit), card (the payment
      * page; a first payment is the parent of later renewals) or stored (charged next with chargeRenewal()).
      */
-    public function membershipPayment(User $user, \App\Models\Membership $m, \App\Models\MembershipTier $tier, int $pence, string $kind, string $payWith): Order
+    public function membershipPayment(User $user, Membership $m, MembershipTier $tier, int $pence, string $kind, string $payWith): Order
     {
         self::assertLimitsOffered($user);
         $order = DB::transaction(function () use ($user, $m, $tier, $pence, $kind, $payWith) {
@@ -179,16 +182,16 @@ final class Orders
             return $order;
         });
         if ($payWith === 'card') {
-            $this->openPaymentPage($order, $user, in_array($kind, ['join', 'resume'], true) ? \App\Services\Memberships::PERIOD_DAYS : null);
+            $this->openPaymentPage($order, $user, in_array($kind, ['join', 'resume'], true) ? Memberships::PERIOD_DAYS : null);
         }
 
         return $order->refresh();
     }
 
     /** A renewal charged against the membership's first card payment. True when it was paid. */
-    public function chargeRenewal(\App\Models\Membership $m, Order $order): bool
+    public function chargeRenewal(Membership $m, Order $order): bool
     {
-        $answer = $m->gateway_parent_ref ? $this->gateway->chargeRecurring($m->gateway_parent_ref, $order, \App\Services\Memberships::PERIOD_DAYS) : null;
+        $answer = $m->gateway_parent_ref ? $this->gateway->chargeRecurring($m->gateway_parent_ref, $order, Memberships::PERIOD_DAYS) : null;
         if ($answer && $answer->status === 'paid' && $answer->jobReference
             && ($why = $answer->matches($answer->jobReference, $order->number, $order->card_pence)) === null) {
             DB::transaction(function () use ($order, $answer) {

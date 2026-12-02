@@ -4,8 +4,11 @@ namespace App\Console\Commands;
 
 use App\Models\Competition;
 use App\Models\Setting;
+use App\Services\Postal;
 use App\Services\ProfitPlanner;
 use App\Support\Csv;
+use App\Support\GameIds;
+use App\Support\PrizeTable;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -38,8 +41,8 @@ class LaunchPlan extends Command
         $problems = [];
         $made = $skipped = 0;
         $pounds = fn ($v) => $v === '' || $v === null ? null : (int) round(((float) str_replace(['£', ','], '', (string) $v)) * 100);
-        $time = fn ($v) => \App\Services\Postal::ukTime((string) $v);
-        $start = $this->option('start') ? \App\Services\Postal::ukTime((string) $this->option('start')) : null;
+        $time = fn ($v) => Postal::ukTime((string) $v);
+        $start = $this->option('start') ? Postal::ukTime((string) $this->option('start')) : null;
         if ($this->option('start') && ! $start) {
             $this->error('--start must be a date, e.g. 2027-01-11.');
 
@@ -78,7 +81,7 @@ class LaunchPlan extends Command
                 if (($file = trim($r['prize_table'] ?? '')) !== '') {
                     $full = str_starts_with($file, '/') ? $file : $dir.'/'.$file;
                     try {
-                        $prizes = is_file($full) ? \App\Support\PrizeTable::parse((string) file_get_contents($full)) : null;
+                        $prizes = is_file($full) ? PrizeTable::parse((string) file_get_contents($full)) : null;
                         $prizeProblem = $prizes === null ? "prize table {$file} not found" : null;
                     } catch (\InvalidArgumentException $e) {
                         $prizeProblem = "prize table {$file}: ".$e->getMessage();
@@ -103,7 +106,7 @@ class LaunchPlan extends Command
                     $closes && $opens && $opens->gte($closes) ? 'opens after it closes' : null,
                     ! $price || $price < 1 ? 'no price' : null,
                     $max < 1 ? 'no max_tickets' : null,
-                    $type === 'instant' && ! in_array($game, \App\Support\GameIds::games(), true) ? 'instant wins need a game: '.implode(', ', \App\Support\GameIds::games()) : null,
+                    $type === 'instant' && ! in_array($game, GameIds::games(), true) ? 'instant wins need a game: '.implode(', ', GameIds::games()) : null,
                 ]);
                 if ($why) {
                     $problems[] = "Row {$line} ({$title}): ".implode('; ', $why);
@@ -139,7 +142,7 @@ class LaunchPlan extends Command
                         'expectedRevenue' => $model['expected']['revenue'], 'expectedProfit' => $model['expected']['profit'], 'savedAt' => now()->toIso8601ZuluString(), 'savedBy' => null],
                 ]);
                 if ($prizes) {
-                    \App\Support\PrizeTable::replace($c, $prizes);
+                    PrizeTable::replace($c, $prizes);
                 }
                 $this->line(sprintf('Row %d: draft "%s" (%s, %s, closes %s), expected profit at %d%%: £%s', $line, $c->title, $type, '£'.number_format($price / 100, 2),
                     $closes->timezone('Europe/London')->format('D j M H:i'), $model['expected']['pct'], number_format($model['expected']['profit'] / 100, 2)));
