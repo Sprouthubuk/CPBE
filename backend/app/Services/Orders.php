@@ -318,9 +318,12 @@ final class Orders
         }
         $order->forceFill(['status' => 'paid', 'paid_at' => now(), 'card_type' => $cardType,
             'card_hash' => $cardToken ? hash_hmac('sha256', $cardToken, (string) config('app.key')) : null])->save();
-        // Voluntary Code 1.3: a credit card where none was allowed (the payment page should have refused it). Nothing
-        // is issued or credited; a person refunds the card and gives back any wallet part.
-        if ($cardType === 'credit' && $order->card_pence > 0 && ! $order->credit_allowed) {
+        // Voluntary Code 1.3: a credit card where none was allowed (the payment page should have refused it), or one that
+        // takes the month past the cap (two checkouts opened together each passed the check before either was paid;
+        // this order is already counted as paid). Nothing is issued or credited; a person refunds the card and gives
+        // back any wallet part.
+        if ($cardType === 'credit' && $order->card_pence > 0
+            && (! $order->credit_allowed || CardRules::creditUsedThisMonth($order->user_id) > CardRules::monthlyCapPence())) {
             $this->fulfilment->flag($order, 'Paid by credit card where the Voluntary Code doesn’t allow one (instant wins, top-ups, memberships or over the monthly credit limit). Nothing issued: refund the card payment and any wallet part.');
 
             return;

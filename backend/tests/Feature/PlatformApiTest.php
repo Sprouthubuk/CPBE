@@ -90,6 +90,14 @@ class PlatformApiTest extends TestCase
         $this->withToken($plain)->getJson('/api/v1/orders')->assertUnauthorized();
     }
 
+    public function test_guessing_tokens_is_rate_limited(): void
+    {
+        for ($i = 0; $i < 120; $i++) {
+            $this->getJson('/api/v1/competitions', ['Authorization' => 'Bearer wrong-'.$i])->assertStatus(401);
+        }
+        $this->getJson('/api/v1/competitions', ['Authorization' => 'Bearer wrong-again'])->assertStatus(429);
+    }
+
     public function test_events_are_queued_for_subscribed_endpoints_and_sent_signed_with_retries(): void
     {
         $hook = WebhookEndpoint::query()->create(['name' => 'CRM', 'url' => 'https://crm.example.com/hook', 'events' => ['order.paid', 'player.registered', 'postal.entered']]);

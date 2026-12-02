@@ -64,6 +64,22 @@ class CodeComplianceTest extends TestCase
         $this->assertFalse($this->debitOnly($this->lastOrder()));
     }
 
+    public function test_two_checkouts_opened_together_cannot_take_credit_cards_past_250_a_month(): void
+    {
+        $c = $this->competition('draw', ['price_pence' => 1000, 'max_tickets' => 10000, 'max_per_person' => 10000]);
+        $u = $this->player();
+        $this->cardCheckout($u, $c, 15)->assertCreated(); // £150
+        $first = $this->lastOrder();
+        $this->cardCheckout($u, $c, 15)->assertCreated(); // £150, opened before the first was paid
+        $second = $this->lastOrder();
+        $this->assertTrue($first->credit_allowed && $second->credit_allowed);
+
+        $this->assertFalse($this->pay($first, 'credit')->needs_attention);
+        $second = $this->pay($second, 'credit');
+        $this->assertTrue($second->needs_attention, 'the second would make £300 on credit cards this month');
+        $this->assertSame(15, app(\App\Services\CompetitionState::class)->held($c->refresh(), $u->ownerRef()), "only the first order's tickets");
+    }
+
     public function test_top_ups_and_memberships_are_debit_only(): void
     {
         $u = $this->player();

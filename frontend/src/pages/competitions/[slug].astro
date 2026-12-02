@@ -71,7 +71,7 @@ const category = isDraw ? (c.tags.includes("cash") ? "Cash" : c.tags.includes("t
       )}
       {isDraw && !c.drawResult && c.streamUrl && <a class="btn btn-o tap" data-testid="watch-live" href={c.streamUrl} target="_blank" rel="noopener noreferrer">Watch The Draw Live{c.drawAt ? ` · ${ukDateTime(c.drawAt)}` : ""}</a>}
       <div class="panel">
-        <div class="panel-hd"><span>{opensLater ? "Entries open in" : isDraw ? "Throw starts in" : "Closes in"}</span>{isDraw && !opensLater && <b>Winner picked at random</b>}</div>
+        <div class="panel-hd"><span>{opensLater ? "Entries open in" : isDraw ? "Draw starts in" : "Closes in"}</span>{isDraw && !opensLater && <b>Winner picked at random</b>}</div>
         <Countdown until={opensLater ?? (isDraw && c.drawAt ? c.drawAt : c.closesAt)} />
         <div class="bar" style="margin-top:14px" data-sold-bar={c.slug}><div style={`width:${c.soldPercent > 0 ? Math.max(c.soldPercent, 2) : 0}%`}></div></div>
         <div class="panel-ml">
