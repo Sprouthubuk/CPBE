@@ -83,8 +83,12 @@ class PricingRecommendationResource extends Resource
             Action::make('reject')->label('Reject')->color('danger')->visible(fn (PricingRecommendation $record) => $record->status === 'pending')
                 ->schema([Textarea::make('note')->label('Why (optional)')->maxLength(500)])
                 ->action(function (PricingRecommendation $record, array $data) {
-                    app(PricingAssistant::class)->reject($record, auth()->user(), $data['note'] ?? null);
-                    Notification::make()->success()->title('Rejected')->send();
+                    try {
+                        app(PricingAssistant::class)->reject($record, auth()->user(), $data['note'] ?? null);
+                        Notification::make()->success()->title('Rejected')->send();
+                    } catch (\DomainException $e) {
+                        Notification::make()->danger()->title($e->getMessage())->send();
+                    }
                 }),
         ]);
     }

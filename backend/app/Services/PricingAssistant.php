@@ -19,6 +19,9 @@ use Illuminate\Support\Facades\Http;
  */
 final class PricingAssistant
 {
+    /** The most a recommendation may claim to add or take off profit (£10m): anything bigger is nonsense. */
+    public const MAX_PROFIT_GUESS_PENCE = 1_000_000_000;
+
     /** The only keys that ever leave the platform. A test checks the request holds nothing else. */
     public const FIGURE_KEYS = ['competitionId', 'title', 'type', 'status', 'pricePence', 'publishedPricePence', 'currentOffer', 'maxTickets',
         'sold', 'left', 'soldPct', 'hoursOpen', 'hoursLeft', 'sold24h', 'perHour', 'revenuePence', 'effectivePerTicketPence',
@@ -51,7 +54,7 @@ final class PricingAssistant
             'prizeCostPence' => $row['prizeCost'], 'breakEvenTickets' => $row['breakEvenTickets'],
             'forecastSold' => $row['forecastSold'], 'forecastRevenuePence' => $row['forecastRevenue'], 'forecastProfitPence' => $row['forecastProfit'],
             'profitAtSellThroughPence' => $row['scenarios'],
-            'bundles' => $c->bundleTiers->map(fn ($b) => ['id' => $b->id, 'label' => $b->pivot->override_label ?: $b->label, 'buy' => (int) $b->paid_qty, 'free' => (int) $b->free_qty])->values()->all(),
+            'bundles' => ! $c->offersBundles() ? [] : $c->bundleTiers->map(fn ($b) => ['id' => $b->id, 'label' => $b->pivot->override_label ?: $b->label, 'buy' => (int) $b->paid_qty, 'free' => (int) $b->free_qty])->values()->all(),
             'bundlesOnOfferNow' => $now['bundleTierIds'],
             'activeRules' => $c->priceRules->where('is_active', true)->map(fn ($r) => array_filter(['name' => $r->name, 'trigger' => $r->trigger, 'value' => $r->trigger_value,
                 'pricePence' => $r->price_pence, 'bonus' => $r->bonus_buy ? "{$r->bonus_buy}+{$r->bonus_get}" : null], fn ($v) => $v !== null))->values()->all(),
@@ -116,7 +119,8 @@ final class PricingAssistant
         }
         $out = ['action' => $action, 'reason' => mb_substr(trim((string) ($in['reason'] ?? '')), 0, 2000),
             'expected_effect' => mb_substr(trim((string) ($in['expected_effect'] ?? '')), 0, 1000),
-            'expected_profit_change_pence' => isset($in['expected_profit_change_pence']) && is_numeric($in['expected_profit_change_pence']) ? (int) $in['expected_profit_change_pence'] : null,
+            'expected_profit_change_pence' => isset($in['expected_profit_change_pence']) && is_numeric($in['expected_profit_change_pence'])
+                ? (int) max(-self::MAX_PROFIT_GUESS_PENCE, min(self::MAX_PROFIT_GUESS_PENCE, (float) $in['expected_profit_change_pence'])) : null,
             'offer_label' => mb_substr(trim((string) ($in['offer_label'] ?? '')), 0, 40) ?: null];
         if ($out['reason'] === '') {
             return null;
@@ -142,7 +146,8 @@ final class PricingAssistant
             case 'change_bundles':
                 $ids = array_values(array_unique(array_map('intval', (array) ($in['bundle_tier_ids'] ?? []))));
                 $valid = array_column($figures['bundles'], 'id');
-                if ($ids === [] || array_diff($ids, $valid) !== []) {
+                // Bundles sell on live draws with bundles switched on only (Competition::offersBundles).
+                if (! $c->offersBundles() || $ids === [] || array_diff($ids, $valid) !== []) {
                     return null;
                 }
                 $out['bundle_tier_ids'] = $ids;
@@ -161,6 +166,9 @@ final class PricingAssistant
                 throw new \DomainException('This recommendation has already been dealt with.');
             }
             $c = $rec->competition;
+            if ($c->ended_at !== null || ($c->closes_at !== null && $c->closes_at->isPast())) {
+                throw new \DomainException('This competition has closed, so its price can no longer change.');
+            }
             $rule = $c->priceRules()->create([
                 'name' => mb_substr(trim((string) ($label ?: $rec->offer_label ?: 'Special Offer')), 0, 60),
                 'is_active' => true, 'sort' => ((int) $c->priceRules()->min('sort')) - 1, 'trigger' => 'always',
@@ -178,11 +186,14 @@ final class PricingAssistant
 
     public function reject(PricingRecommendation $rec, User $admin, ?string $note = null): void
     {
-        if ($rec->status !== 'pending') {
-            throw new \DomainException('This recommendation has already been dealt with.');
-        }
-        $rec->forceFill(['status' => 'rejected', 'decided_by' => $admin->id, 'decided_at' => now(), 'decision_note' => $note])->save();
-        AdminAction::record($admin, 'pricing.recommendation_rejected', (string) $rec->competition_id, $note, ['recommendation' => $rec->id]);
+        DB::transaction(function () use ($rec, $admin, $note) {
+            $rec = PricingRecommendation::query()->lockForUpdate()->findOrFail($rec->id);
+            if ($rec->status !== 'pending') {
+                throw new \DomainException('This recommendation has already been dealt with.');
+            }
+            $rec->forceFill(['status' => 'rejected', 'decided_by' => $admin->id, 'decided_at' => now(), 'decision_note' => $note])->save();
+            AdminAction::record($admin, 'pricing.recommendation_rejected', (string) $rec->competition_id, $note, ['recommendation' => $rec->id]);
+        });
     }
 
     /** Scheduled checks: each live competition at most once per the set interval. Returns how many were asked. */

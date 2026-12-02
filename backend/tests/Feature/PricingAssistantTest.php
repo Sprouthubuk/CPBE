@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Filament\Resources\PricingRecommendations\Pages\ListPricingRecommendations;
 use App\Models\AdminAction;
+use App\Models\BundleTier;
 use App\Models\PricingRecommendation;
 use App\Models\User;
 use App\Services\PriceRules;
@@ -93,6 +94,36 @@ class PricingAssistantTest extends TestCase
 
         config(['services.anthropic.key' => '']);
         $this->assertStringContainsString('API key', $a->recommend($c)->error);
+    }
+
+    public function test_bundle_changes_are_refused_where_bundles_are_not_sold_and_profit_guesses_are_kept_sane(): void
+    {
+        $tier = BundleTier::query()->create(['name' => 'Small', 'paid_qty' => 5, 'free_qty' => 1, 'is_active' => true, 'sort_order' => 1]);
+        $off = $this->competition('draw', ['price_pence' => 200, 'bundles_enabled' => false]);
+        $off->bundleTiers()->attach($tier->id);
+        Http::fake(['api.anthropic.test/*' => Http::sequence()
+            ->push(['content' => [['type' => 'tool_use', 'name' => 'recommend', 'input' => ['action' => 'change_bundles', 'bundle_tier_ids' => [$tier->id], 'reason' => 'x', 'expected_effect' => 'y']]]])
+            ->push(['content' => [['type' => 'tool_use', 'name' => 'recommend', 'input' => ['action' => 'change_price', 'price_pence' => 150, 'reason' => 'x', 'expected_effect' => 'y', 'expected_profit_change_pence' => '99999999999999999999']]]])]);
+        $this->assertSame('failed', app(PricingAssistant::class)->recommend($off)->status, 'bundles are switched off for this competition');
+
+        $c = $this->competition('draw', ['price_pence' => 200]);
+        $this->assertSame(PricingAssistant::MAX_PROFIT_GUESS_PENCE, app(PricingAssistant::class)->recommend($c)->expected_profit_change_pence);
+    }
+
+    public function test_a_suggestion_for_a_competition_that_has_closed_cannot_be_approved(): void
+    {
+        $c = $this->competition('draw', ['price_pence' => 200]);
+        $this->answer(['action' => 'change_price', 'price_pence' => 150, 'reason' => 'Slow.', 'expected_effect' => 'More sales.']);
+        $rec = app(PricingAssistant::class)->recommend($c);
+        $this->travelTo($c->closes_at->addMinute());
+
+        try {
+            app(PricingAssistant::class)->approve($rec, $this->admin());
+            $this->fail('approved after closing');
+        } catch (\DomainException) {
+        }
+        $this->assertSame(0, $c->priceRules()->count());
+        $this->assertSame('pending', $rec->refresh()->status);
     }
 
     public function test_scheduled_checks_run_hourly_at_most_for_live_competitions_and_a_new_suggestion_replaces_the_old(): void
