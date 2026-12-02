@@ -23,7 +23,7 @@
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
         <div style="display:flex;flex-wrap:wrap;gap:6px">
-            @foreach (['overview' => 'Overview', 'competitions' => 'Competitions', 'customers' => 'Customers', 'marketing' => 'Marketing', 'operations' => 'Operations', 'detail' => 'Detailed Reports'] as $key => $label)
+            @foreach (['overview' => 'Overview', 'competitions' => 'Competitions', 'finished' => 'Finished', 'customers' => 'Customers', 'marketing' => 'Marketing', 'operations' => 'Operations', 'detail' => 'Detailed Reports'] as $key => $label)
                 <x-filament::button size="sm" :color="$tab === $key ? 'primary' : 'gray'" wire:click="$set('tab', '{{ $key }}')">{{ $label }}</x-filament::button>
             @endforeach
         </div>
@@ -33,7 +33,8 @@
             </select>
             <x-filament::button size="sm" color="gray" tag="a" :href="route('admin.reports.export', ['what' => 'orders', 'format' => 'xlsx', 'period' => $period])">Excel</x-filament::button>
             <x-filament::button size="sm" color="gray" tag="a" :href="route('admin.reports.export', ['what' => 'orders', 'format' => 'csv', 'period' => $period])">CSV</x-filament::button>
-            <x-filament::button size="sm" color="gray" tag="a" target="_blank" :href="route('admin.reports.print', ['period' => $period])">PDF</x-filament::button>
+            <x-filament::button size="sm" color="gray" tag="a" :href="route('admin.reports.print', ['period' => $period, 'pdf' => 1])">PDF</x-filament::button>
+            <x-filament::button size="sm" color="gray" tag="a" target="_blank" :href="route('admin.reports.print', ['period' => $period])">Print</x-filament::button>
             <x-filament::button size="sm" color="gray" tag="a" :href="route('admin.reports.export', ['what' => 'daily', 'format' => 'csv', 'period' => $period])">Daily totals (accounts)</x-filament::button>
             <x-filament::button size="sm" color="gray" tag="a" :href="route('admin.reports.export', ['what' => 'journal', 'format' => 'csv', 'period' => $period])">Journal (accounts)</x-filament::button>
         </div>
@@ -62,7 +63,7 @@
         </x-filament::section>
         <x-filament::section :heading="'Company · '.\App\Services\Reports::PERIODS[$period]" description="Against the previous period of the same length.">
             <div style="{{ $k }}">
-                @foreach ([['Gross sales', 'grossSales'], ['Net revenue', 'netRevenue'], ['Costs', 'totalCosts'], ['Profit', 'profit'], ['Discounts', 'discounts'], ['Refunds', 'refunds'], ['Memberships', 'membershipRevenue']] as [$label, $key])
+                @foreach ([['Gross sales', 'grossSales'], ['Net revenue', 'netRevenue'], ['Gross profit', 'grossProfit'], ['Costs', 'totalCosts'], ['Profit', 'profit'], ['Discounts', 'discounts'], ['Refunds', 'refunds'], ['Memberships', 'membershipRevenue']] as [$label, $key])
                     <div style="{{ $tile }}"><div style="{{ $lab }}">{{ $label }}</div><div style="{{ $big }}">{{ $m($c[$key]) }}</div><div style="{{ $lab }}">{{ $delta($c[$key], $p[$key]) ?? 'no earlier figure' }}</div></div>
                 @endforeach
                 <div style="{{ $tile }}"><div style="{{ $lab }}">Margin</div><div style="{{ $big }}">{{ $pct($c['marginPct']) }}</div><div style="{{ $lab }}">was {{ $pct($p['marginPct']) }}</div></div>
@@ -79,7 +80,8 @@
         </x-filament::section>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
             <x-filament::section heading="Entries">
-                <table style="width:100%;font-size:14px;border-collapse:collapse">@foreach ($c['entries'] as $label => $n)<tr><td style="{{ $td }}">{{ $label }}</td><td style="{{ $td }};text-align:right">{{ number_format($n) }}</td></tr>@endforeach</table>
+                <table style="width:100%;font-size:14px;border-collapse:collapse" data-testid="entries">@foreach ($c['entries'] as $label => $n)<tr><td style="{{ $td }}">{{ $label }}</td><td style="{{ $td }};text-align:right">{{ number_format($n) }}</td></tr>@endforeach
+                    @foreach ($c['entryDetail'] as $label => $n)<tr><td style="{{ $td }};padding-left:14px;opacity:.8">of which: {{ $label }}</td><td style="{{ $td }};text-align:right;opacity:.8">{{ number_format($n) }}</td></tr>@endforeach</table>
             </x-filament::section>
             <x-filament::section heading="Costs" description="Payment fees are estimated; entered costs are marked actual, estimated or forecast.">
                 <table style="width:100%;font-size:14px;border-collapse:collapse">@foreach ($c['costs'] as $label => $n)<tr><td style="{{ $td }}">{{ $label }}</td><td style="{{ $td }};text-align:right">{{ $m($n) }}</td></tr>@endforeach
@@ -107,10 +109,21 @@
                 </table>
             </x-filament::section>
         @endif
+        @if ($d['performers']['best'])
+            <x-filament::section heading="Best and Worst Performers" :description="'Finished competitions, '.\App\Services\Reports::PERIODS[$period].', by profit after prizes, fees and their own costs.'">
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px" data-testid="performers">
+                    @foreach (['best' => 'Best', 'worst' => 'Worst'] as $key => $label)
+                        <table style="width:100%;font-size:14px;border-collapse:collapse"><tr><th style="{{ $th }}">{{ $label }}</th><th style="{{ $th }}">Profit</th><th style="{{ $th }}">Margin</th></tr>
+                        @forelse ($d['performers'][$key] as $r)<tr><td style="{{ $td }}">{{ $r['title'] }}</td><td style="{{ $td }};{{ $r['profit'] < 0 ? 'color:#ef4444' : '' }}">{{ $m($r['profit']) }}</td><td style="{{ $td }}">{{ $pct($r['marginPct']) }}</td></tr>
+                        @empty <tr><td style="{{ $td }}" colspan="3">Not enough finished competitions yet.</td></tr> @endforelse</table>
+                    @endforeach
+                </div>
+            </x-filament::section>
+        @endif
     @elseif ($tab === 'competitions')
-        <x-filament::section heading="Competitions" description="Live and closed in the last 14 days. Forecasts use the last 24 hours’ sales speed.">
+        <x-filament::section heading="Competitions" :description="'Live, upcoming and closed in the last 14 days. Forecasts use the last 24 hours’ sales speed. Pace compares tickets sold with the saved plan (Profit Planner → Save as plan). For target margin: tickets needed at today’s revenue per ticket for a '.\App\Models\Setting::int('pricing_target_margin_pct').'% margin, and the average price the rest of the forecast sales would need. To try a different price, prize or promotion, load the competition into the Profit Planner.'">
             <div style="overflow-x:auto"><table style="width:100%;font-size:13px;border-collapse:collapse;min-width:980px">
-                <tr>@foreach (['Competition', 'Status', 'Sold', 'Left', 'Revenue', 'Per entry', 'Tickets/hour', 'Forecast sold', 'Sell-out', 'Forecast revenue', 'Prize cost', 'Break-even', 'Profit so far', 'Forecast profit'] as $h)<th style="{{ $th }}">{{ $h }}</th>@endforeach</tr>
+                <tr>@foreach (['Competition', 'Status', 'Sold', 'Left', 'Revenue', 'Per entry', 'Tickets/hour', 'Forecast sold', 'Sell-out', 'Forecast revenue', 'Prize cost', 'Break-even', 'Profit so far', 'Forecast profit', 'Pace vs plan', 'Forecast vs plan', 'For target margin'] as $h)<th style="{{ $th }}">{{ $h }}</th>@endforeach</tr>
                 @forelse ($d['competitions'] as $r)
                     <tr style="{{ $r['atRisk'] ? 'background:rgba(239,68,68,.08)' : '' }}">
                         <td style="{{ $td }}"><a href="{{ \App\Filament\Resources\Competitions\CompetitionResource::getUrl('edit', ['record' => $r['id']]) }}" style="text-decoration:underline">{{ $r['title'] }}</a></td><td style="{{ $td }}">{{ str_replace('_', ' ', $r['status']) }}</td>
@@ -120,8 +133,11 @@
                         <td style="{{ $td }}">{{ $m($r['forecastRevenue']) }}</td><td style="{{ $td }}">{{ $m($r['prizeCost']) }}</td>
                         <td style="{{ $td }}">{{ $r['breakEvenTickets'] !== null ? number_format($r['breakEvenTickets']) : '—' }}</td>
                         <td style="{{ $td }}">{{ $m($r['profitSoFar']) }}</td><td style="{{ $td }}">{{ $m($r['forecastProfit']) }}</td>
+                        <td style="{{ $td }}">{{ $r['plan'] ? $pct($r['plan']['pacePct']) : 'No plan' }}</td>
+                        <td style="{{ $td }};{{ ($r['plan']['forecastVsPlanProfit'] ?? 0) < 0 ? 'color:#ef4444' : '' }}">{{ $r['plan'] ? $m($r['plan']['forecastVsPlanProfit']) : '—' }}</td>
+                        <td style="{{ $td }}" data-testid="target">{{ $r['target']['reachable'] ? number_format($r['target']['tickets']).' tickets' : 'Not at this price' }}{{ $r['target']['priceForRest'] !== null ? ' · rest at '.$m($r['target']['priceForRest']) : '' }}</td>
                     </tr>
-                @empty <tr><td style="{{ $td }}" colspan="14">No competitions yet.</td></tr>
+                @empty <tr><td style="{{ $td }}" colspan="17">No competitions yet.</td></tr>
                 @endforelse
             </table></div>
             <h3 style="margin:16px 0 6px;font-weight:600">Profit At Each Sell-Through</h3>
@@ -131,6 +147,25 @@
             </table></div>
             <div style="margin-top:10px"><x-filament::button size="sm" color="gray" tag="a" :href="route('admin.reports.export', ['what' => 'competitions', 'format' => 'xlsx', 'period' => $period])">Export to Excel</x-filament::button></div>
         </x-filament::section>
+    @elseif ($tab === 'finished')
+        <x-filament::section heading="Finished Competitions" :description="'Closed in: '.\App\Services\Reports::PERIODS[$period].'. Choose All time to review any earlier competition. Costs: prizes (instant wins as actually won), estimated payment fees and costs entered against the competition.'">
+            <div style="overflow-x:auto"><table style="width:100%;font-size:13px;border-collapse:collapse;min-width:1100px" data-testid="finished">
+                <tr>@foreach (['Competition', 'Closed', 'Sold', 'Revenue', 'Prizes', 'Fees', 'Other costs', 'Gross profit', 'Profit', 'Margin', 'Against plan', 'Margin vs earlier'] as $h)<th style="{{ $th }}">{{ $h }}</th>@endforeach</tr>
+                @forelse ($d['finished'] as $r)
+                    <tr>
+                        <td style="{{ $td }}"><a href="{{ \App\Filament\Resources\Competitions\CompetitionResource::getUrl('edit', ['record' => $r['id']]) }}" style="text-decoration:underline">{{ $r['title'] }}</a></td>
+                        <td style="{{ $td }}">{{ $r['closedAt']->timezone('Europe/London')->format('j M Y') }}</td><td style="{{ $td }}">{{ number_format($r['sold']) }} ({{ $r['soldPct'] }}%)</td>
+                        <td style="{{ $td }}">{{ $m($r['revenue']) }}</td><td style="{{ $td }}">{{ $m($r['prizes']) }}</td><td style="{{ $td }}">{{ $m($r['fees']) }}</td><td style="{{ $td }}">{{ $m($r['otherCosts']) }}</td>
+                        <td style="{{ $td }}">{{ $m($r['grossProfit']) }}</td><td style="{{ $td }};{{ $r['profit'] < 0 ? 'color:#ef4444' : '' }}">{{ $m($r['profit']) }}</td><td style="{{ $td }}">{{ $pct($r['marginPct']) }}</td>
+                        <td style="{{ $td }}">{{ $r['vsPlan'] !== null ? $m($r['vsPlan']) : 'No plan' }}</td>
+                        <td style="{{ $td }}">{{ $r['vsEarlierPts'] !== null ? ($r['vsEarlierPts'] >= 0 ? '+' : '').$r['vsEarlierPts'].' pts (avg '.$r['avgEarlierMarginPct'].'%)' : 'First of its kind' }}</td>
+                    </tr>
+                @empty <tr><td style="{{ $td }}" colspan="12">No competitions finished in this period.</td></tr>
+                @endforelse
+            </table></div>
+            <div style="margin-top:10px;display:flex;gap:8px"><x-filament::button size="sm" color="gray" tag="a" :href="route('admin.reports.export', ['what' => 'finished', 'format' => 'xlsx', 'period' => $period])">Export to Excel</x-filament::button>
+                <x-filament::button size="sm" color="gray" tag="a" :href="route('admin.reports.export', ['what' => 'finished', 'format' => 'pdf', 'period' => $period])">PDF</x-filament::button></div>
+        </x-filament::section>
     @elseif ($tab === 'customers')
         @php($c = $d['customers'])
         <x-filament::section heading="Customers">
@@ -139,6 +174,27 @@
                     <div style="{{ $tile }}"><div style="{{ $lab }}">{{ $label }}</div><div style="{{ $big }}">{{ $v }}</div></div>
                 @endforeach
             </div>
+        </x-filament::section>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px" data-testid="customer-detail">
+            <x-filament::section heading="Purchase Frequency" :description="'Orders per buyer in the period: '.($c['ordersPerBuyer'] ?? '—')">
+                <table style="width:100%;font-size:14px;border-collapse:collapse">@foreach ($c['frequency'] as $label => $n)<tr><td style="{{ $td }}">{{ $label }}</td><td style="{{ $td }};text-align:right">{{ number_format($n) }}</td></tr>@endforeach</table>
+            </x-filament::section>
+            <x-filament::section heading="Since Their Last Order" description="Players who have bought before.">
+                <table style="width:100%;font-size:14px;border-collapse:collapse">@foreach ($c['lapsed'] as $label => $n)<tr><td style="{{ $td }}">{{ $label }}</td><td style="{{ $td }};text-align:right">{{ number_format($n) }}</td></tr>@endforeach</table>
+            </x-filament::section>
+            <x-filament::section heading="Referrals">
+                <table style="width:100%;font-size:14px;border-collapse:collapse"><tr><td style="{{ $td }}">Friends who joined</td><td style="{{ $td }};text-align:right">{{ number_format($c['referralsJoined']) }}</td></tr><tr><td style="{{ $td }}">Referrals rewarded</td><td style="{{ $td }};text-align:right">{{ number_format($c['referralsQualified']) }}</td></tr></table>
+            </x-filament::section>
+        </div>
+        <x-filament::section heading="Preferred Prize Categories" description="By the competition's tags. A player can count in more than one.">
+            <table style="width:100%;font-size:14px;border-collapse:collapse"><tr>@foreach (['Category', 'Revenue', 'Entries', 'Buyers'] as $h)<th style="{{ $th }}">{{ $h }}</th>@endforeach</tr>
+            @forelse ($c['categories'] as $cat => $r)<tr><td style="{{ $td }}">{{ $cat }}</td><td style="{{ $td }}">{{ $m($r['revenue']) }}</td><td style="{{ $td }}">{{ number_format($r['entries']) }}</td><td style="{{ $td }}">{{ number_format($r['buyers']) }}</td></tr>
+            @empty <tr><td style="{{ $td }}" colspan="4">No sales in this period.</td></tr> @endforelse</table>
+        </x-filament::section>
+        <x-filament::section heading="High-Value Players" description="The ten biggest spenders in the period (real money).">
+            <table style="width:100%;font-size:14px;border-collapse:collapse"><tr>@foreach (['Player', 'Orders', 'Spend'] as $h)<th style="{{ $th }}">{{ $h }}</th>@endforeach</tr>
+            @forelse ($c['topPlayers'] as $r)<tr><td style="{{ $td }}"><a href="{{ \App\Filament\Resources\Users\UserResource::getUrl('edit', ['record' => $r['id']]) }}" style="text-decoration:underline">{{ $r['name'] ?: $r['email'] }}</a></td><td style="{{ $td }}">{{ $r['orders'] }}</td><td style="{{ $td }}">{{ $m($r['spend']) }}</td></tr>
+            @empty <tr><td style="{{ $td }}" colspan="3">No sales in this period.</td></tr> @endforelse</table>
         </x-filament::section>
         <x-filament::section heading="Cohorts" description="Players by the month they joined, and the share who bought in each month after.">
             <table style="width:100%;font-size:13px;border-collapse:collapse"><tr><th style="{{ $th }}">Joined</th><th style="{{ $th }}">Players</th>@for ($i = 0; $i < 6; $i++)<th style="{{ $th }}">Month {{ $i }}</th>@endfor</tr>

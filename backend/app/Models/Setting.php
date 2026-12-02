@@ -44,6 +44,13 @@ class Setting extends Model
         'vault_case_share_of_sales_pct' => '30',
         // Refer a Friend (off until switched on)
         'feature_referrals' => '0',
+        // SOW 3.3 / 4: the read-only API with webhooks is an optional extra (£1,500). Off until it is bought.
+        'feature_platform_api' => '0',
+        'draw_stream_default' => '',
+        // SOW 2.19: scheduled pricing assistant checks of live competitions (at most hourly under "normal use").
+        'pricing_assistant_scheduled' => '1',
+        'pricing_assistant_every_hours' => '1',
+        'pricing_target_margin_pct' => '30',
         // Voluntary Code 1.3 (amendment 11): credit card payments a player may make a month, on draws only.
         'credit_card_monthly_cap_pence' => '25000',
         // Amendment 8: shown on every draw unless the competition says otherwise.

@@ -73,11 +73,23 @@ export interface PrizeTier {
   won: number;
 }
 
+export interface DrawResult {
+  drawnAt: string;
+  verifyUrl: string;
+  /** Verity's draw record (JSON), for anyone to download and check independently. */
+  recordUrl: string;
+  winners: { name: string; prizeName: string; ticketNumber: number | null }[];
+}
+
 export interface CompetitionDetail extends CompetitionSummary {
   description: string;
   howToPlay: string | null;
   /** Amendment 8: how to watch the draw (draws), and how the winner is announced. */
   howToWatch?: string | null;
+  /** SOW 2.4: https link to the live stream of the draw (a link only, never embedded), or null. */
+  streamUrl?: string | null;
+  /** SOW 2.4: the end prize winners, shown as soon as the draw is made, with the draw record. Null before. */
+  drawResult?: DrawResult | null;
   /** Amendment 4: the signed-in member's discounted ticket price, or null. */
   memberPricePence?: Pence | null;
   /** Amendment 6: whether paid entries answer a skill question at checkout. */

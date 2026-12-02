@@ -38,7 +38,7 @@ class WebhookEndpointResource extends Resource
 
     public static function canAccess(): bool
     {
-        return \App\Support\Roles::allows('settings');
+        return \App\Support\Roles::allows('settings') && \App\Models\Setting::bool('feature_platform_api');
     }
 
     public static function form(Schema $schema): Schema

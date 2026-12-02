@@ -23,6 +23,10 @@ final class ProfitPlanner
         'guaranteedPrizes' => 0,  // paid out even at 0 sold, on top of prizeCost
         'cashAltValue' => 0,      // the cash alternative on offer (0 = none)
         'cashAltSharePct' => 0,   // share of winners expected to take it, instead of the prize
+        // SOW 2.14: the sell-through you expect (the plan), and the margin or profit you're aiming for.
+        'expectedSellPct' => 80,
+        'targetMarginPct' => 30,
+        'targetProfit' => 0,      // pence; 0 = none
     ];
 
     /** @return array{levels: list<array<string, mixed>>, breakEvenPct: float|null, breakEvenTickets: int|null, for20: array|null, for30: array|null, fullProfit: int} */
@@ -66,7 +70,48 @@ final class ProfitPlanner
             'lossScenarios' => array_values(array_filter($levels, fn ($l) => $l['profit'] < 0)),
             'worstLoss' => min(0, ...array_column($levels, 'profit')),
             'effectivePrice' => self::at($i, $i['maxTickets'])['effectivePrice'],
+            // SOW 2.14: the plan at the expected sell-through, and the price each target needs at that sell-through.
+            'expected' => ['pct' => min(100, $i['expectedSellPct'])] + self::at($i, $expectedSold = (int) floor($i['maxTickets'] * min(100, $i['expectedSellPct']) / 100)),
+            'priceFor' => array_combine(
+                $margins = array_values(array_unique([20, 30, min(90, $i['targetMarginPct'])])),
+                array_map(fn ($mg) => self::priceFor($i, $expectedSold, fn ($r) => $r['revenue'] > 0 && $r['profit'] * 100 >= $mg * $r['revenue']), $margins)),
+            'forTargetMargin' => $target(min(90, $i['targetMarginPct'])),
+            'forTargetProfit' => $i['targetProfit'] > 0 ? [
+                'tickets' => self::ticketsFor($i, fn ($r) => $r['profit'] >= $i['targetProfit']),
+                'price' => self::priceFor($i, $expectedSold, fn ($r) => $r['profit'] >= $i['targetProfit']),
+            ] : null,
         ];
+    }
+
+    /** Fewest tickets (at the planned price) for which $ok holds, or null. */
+    private static function ticketsFor(array $i, callable $ok): ?int
+    {
+        for ($t = 1; $t <= $i['maxTickets']; $t += max(1, intdiv($i['maxTickets'], 2000))) {
+            if ($ok(self::at($i, $t))) {
+                return $t;
+            }
+        }
+
+        return null;
+    }
+
+    /** Lowest ticket price (pence) for which $ok holds at $sold tickets, up to 50 times the planned price; null if none. */
+    private static function priceFor(array $i, int $sold, callable $ok): ?int
+    {
+        if ($sold < 1) {
+            return null;
+        }
+        $hi = max(100, $i['ticketPrice'] * 50);
+        if (! $ok(self::at(['ticketPrice' => $hi] + $i, $sold))) {
+            return null;
+        }
+        $lo = 1;
+        while ($lo < $hi) {
+            $mid = intdiv($lo + $hi, 2);
+            $ok(self::at(['ticketPrice' => $mid] + $i, $sold)) ? $hi = $mid : $lo = $mid + 1;
+        }
+
+        return $lo;
     }
 
     /** Money at $sold tickets (all entries, paid and free). */

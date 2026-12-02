@@ -90,6 +90,9 @@ class CompetitionResource extends Resource
                     ->dehydrateStateUsing(fn ($state) => $state ? array_map('intval', $state) : null)
                     ->helperText('Amendment 4: only members of these tiers can buy tickets. The free postal route stays open to everyone, as the law requires.'),
                 TextInput::make('watch_info')->label('How to watch the draw (optional)')->maxLength(200)->placeholder(fn () => \App\Models\Setting::get('draw_watch_default'))->columnSpanFull(),
+                TextInput::make('stream_url')->label('Live stream link (optional)')->url()->startsWith(['https://'])->maxLength(300)
+                    ->placeholder(fn () => \App\Models\Setting::get('draw_stream_default') ?: 'https://www.facebook.com/…/live')->columnSpanFull()
+                    ->helperText('Shown as a "Watch Live" button on the competition page. Empty uses the default in Settings.'),
                 TextInput::make('announce_info')->label('How the winner is announced (optional)')->maxLength(200)->placeholder(fn () => \App\Models\Setting::get('winner_announce_default'))->columnSpanFull(),
             ]),
             Section::make('Skill Question')->description('Optional, off unless switched on (amendment 6). When on, every paid entry must answer it correctly. The right answer is never shown on the site.')

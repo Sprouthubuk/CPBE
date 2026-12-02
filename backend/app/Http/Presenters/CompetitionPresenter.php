@@ -97,6 +97,10 @@ final class CompetitionPresenter
         return $this->summary($c) + [
             // Amendment 8: plain answers to how to watch and how the winner is announced.
             'howToWatch' => $c->hasDraw() ? ($c->watch_info ?: (string) \App\Models\Setting::get('draw_watch_default')) : null,
+            // SOW 2.4: the live stream (a link, never an embed: nothing third-party loads on the page) and, once
+            // drawn, the winners straight away with the draw record.
+            'streamUrl' => $c->hasDraw() ? self::safeUrl($c->stream_url ?: (string) \App\Models\Setting::get('draw_stream_default')) : null,
+            'drawResult' => $this->drawResult($c, $v),
             'hasSkillQuestion' => $c->hasSkillQuestion(),
             // Amendment 4: the signed-in member's discounted ticket price, or null.
             'memberPricePence' => $this->memberPrice($c, $user),
@@ -115,6 +119,36 @@ final class CompetitionPresenter
             'minTickets' => (int) ($c->min_tickets ?: 1),
             // Bundles on sale now (live draws). Prices and tickets per bundle only, nothing about the pool.
             'bundles' => $this->bundles->forPlayers($c),
+        ];
+    }
+
+    /** Only https links to the stream. */
+    private static function safeUrl(?string $u): ?string
+    {
+        return $u && str_starts_with($u, 'https://') && filter_var($u, FILTER_VALIDATE_URL) ? $u : null;
+    }
+
+    /** The end prize winners as soon as the draw is made (public name, prize, ticket), or null before. */
+    private function drawResult(Competition $c, $v): ?array
+    {
+        if (! $v) {
+            return null;
+        }
+        $rows = Winner::query()->where('competition_id', $v->id)->where('type', 'main')->where('status', 'active')->with('entry')->orderBy('id')->get();
+        if ($rows->isEmpty()) {
+            return null;
+        }
+        $ids = $rows->mapWithKeys(fn ($w) => [$w->owner_ref => \App\Services\Fulfilment::userIdFromOwner((string) $w->owner_ref)])->filter();
+        $users = User::query()->whereIn('id', $ids->values())->whereNull('closed_at')->get(['id', 'first_name', 'last_name', 'name_hidden'])->keyBy('id');
+
+        return [
+            'drawnAt' => $rows->first()->created_at->toIso8601ZuluString(),
+            'verifyUrl' => '/verify/'.$v->ref,
+            'recordUrl' => '/verity/competitions/'.$v->ref.'/verification',
+            'winners' => $rows->map(fn ($w) => [
+                'name' => ($id = $ids->get($w->owner_ref)) ? ($users->get($id)?->publicName() ?? 'Postal entrant') : 'Postal entrant',
+                'prizeName' => $w->prize_name, 'ticketNumber' => $w->entry ? (int) $w->entry->number : null,
+            ])->values()->all(),
         ];
     }
 }

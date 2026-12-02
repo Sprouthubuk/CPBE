@@ -96,11 +96,21 @@ printable page with everything about the order. Save it as a PDF from the browse
 
 ## Reports
 
-- **Business:** company, competitions, customers, marketing, operations, instant wins, promotions, programmes,
-  finance and cohorts. Each has Excel, CSV and print/PDF exports.
-- **Profit Planner:** model a competition before launch.
+- **Business:** company, competitions, finished competitions, customers, marketing, operations, instant wins,
+  promotions, programmes, finance and cohorts. Each has Excel, CSV and PDF exports, plus a printable page. Every
+  report shows when it was last updated.
+  - **Competitions:** live and upcoming, with pace against the saved plan, forecast profit against the plan, and the
+    tickets (or the price for the rest) needed to reach your target margin (Settings → AI Pricing Assistant).
+  - **Finished:** every competition that closed in the period, with revenue, prizes, fees, other costs, gross
+    profit, profit and margin, against its plan and against the average margin of earlier ones. Choose "All time" to
+    look back at any competition. The overview shows the best and worst three.
+- **Profit Planner:** model a competition before launch: break-even, profit at every sell-through, the price for a
+  20%, 30% or your own target margin, and the tickets or price for a target profit. Set the expected sell-through,
+  then **Save as plan** to the competition so the dashboard can track it. Load a live competition to try a different
+  price, prize or promotion (what-if).
 - **Reconciliation:** match orders against Cashflows settlements.
-- **Cost Entries:** costs the system can't see, including Google Ads spend.
+- **Cost Entries:** costs the system can't see. Meta and Google Ads spend are imported every hour once their access is
+  set up; enter anything else (and costs for one competition) here.
 - **Alert Rules** and **Report Schedules:** email alerts and regular reports. Fraud alerts: declined card payments in
   an hour, several accounts from one device, one card used by several accounts.
 - **Daily Totals** and **Journal** on Business Reports: daily figures and journal lines to import into accounting
@@ -115,7 +125,12 @@ printable page with everything about the order. Save it as a PDF from the browse
   tickets never change after publishing.
 - **Skill question:** switch it on per competition; it's off unless you do.
 - **Members only / member discount:** set on the competition and the membership tier. Postal entry stays open to all.
-- **How to watch / How winners are announced:** shown "At A Glance" on the page; empty uses the defaults in Settings.
+- **How to watch / How winners are announced / Live stream link:** shown "At A Glance" on the page, with a "Watch The
+  Draw Live" button; empty uses the defaults in Settings. Once drawn, the winners and the draw record show on the page.
+- **Pricing Assistant** (Competitions): Claude checks live competitions (every hour by default) and suggests one change
+  to the price, bonus tickets or bundles, with the reason and the expected effect on profit. You can also ask about any
+  competition. **Approve** puts it live as a pricing rule at the top of the competition's rules (you choose the offer
+  name players see); **Reject** changes nothing. Only competition figures are sent, never anything about a player.
 
 ## Settings
 
@@ -130,5 +145,6 @@ Admins only.
 - Player protection (Voluntary Code): the monthly credit card cap (at most £250) and the harm thresholds.
 - Data Export: a full copy of the database goes to your own storage on the 1st of each month; **Export All Data Now**
   sends one at once.
-- **API Tokens** and **Webhooks** (Site): give your own tools read access to competitions, orders, players, postal
+- **AI Pricing Assistant:** automatic checks on or off, how often, and the target margin used across the reports.
+- **API Tokens** and **Webhooks** (Site, an optional extra: switched on in Settings → API & Webhooks once bought): give your own tools read access to competitions, orders, players, postal
   entries and daily totals, and send them events as they happen (see `docs/api.md`). A token is shown once.

@@ -71,4 +71,10 @@ class VaultCaseReport extends Page
             return ['title' => $c->title, 'boxTickets' => (int) $l->tickets, 'bonus' => (int) $l->bonus, 'sold' => $state->sold($c), 'share' => $share.'%', 'warn' => $share > $limit];
         })->sortByDesc('boxTickets')->values()->all();
     }
+
+    /** SOW 2.14: every report says when its figures were worked out. */
+    public function getSubheading(): ?string
+    {
+        return 'Last updated '.now('Europe/London')->format('j M Y, H:i').' UK time.';
+    }
 }

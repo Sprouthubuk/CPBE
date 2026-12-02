@@ -17,8 +17,16 @@ final class Webhooks
 {
     private const BACKOFF_MINUTES = [1, 5, 15, 60, 180, 360, 720]; // the gaps after tries 1–7; the eighth failure gives up
 
+    public static function on(): bool
+    {
+        return \App\Models\Setting::bool('feature_platform_api');
+    }
+
     public static function fire(string $event, array $data): void
     {
+        if (! self::on()) {
+            return;
+        }
         DB::afterCommit(function () use ($event, $data) {
             foreach (WebhookEndpoint::query()->where('active', true)->get() as $e) {
                 if (in_array($event, (array) $e->events, true)) {
@@ -32,6 +40,9 @@ final class Webhooks
     public function send(int $limit = 200): array
     {
         $sent = $failed = 0;
+        if (! self::on()) {
+            return [0, 0];
+        }
         foreach (WebhookDelivery::query()->with('endpoint')->whereNull('delivered_at')->where('next_attempt_at', '<=', now())->orderBy('id')->limit($limit)->get() as $d) {
             $body = json_encode(['id' => 'whd_'.$d->id, 'event' => $d->event, 'createdAt' => $d->created_at->toIso8601ZuluString(), 'data' => $d->payload],
                 JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);

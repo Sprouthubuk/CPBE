@@ -187,6 +187,31 @@ class SowGapsTest extends TestCase
         $this->get(route('admin.live-draw.reveal', $c))->assertForbidden();
     }
 
+    public function test_each_draw_links_to_its_live_stream_and_shows_the_winner_and_record_straight_after_the_draw(): void
+    {
+        Setting::put('draw_stream_default', 'https://www.facebook.com/brand/live');
+        $c = $this->competition('draw', ['closes_at' => now()->addMinutes(30), 'max_per_person' => 1000]);
+        $own = $this->competition('draw', ['stream_url' => 'https://www.youtube.com/@brand/live']);
+        $bad = $this->competition('draw', ['stream_url' => 'javascript:alert(1)']);
+        $this->getJson('/api/competitions/'.$c->slug)->assertJsonPath('streamUrl', 'https://www.facebook.com/brand/live')->assertJsonPath('drawResult', null);
+        $this->getJson('/api/competitions/'.$own->slug)->assertJsonPath('streamUrl', 'https://www.youtube.com/@brand/live');
+        $this->getJson('/api/competitions/'.$bad->slug)->assertJsonPath('streamUrl', null);
+
+        $u = $this->player(['first_name' => 'Rosa', 'last_name' => 'Diaz']);
+        $this->topUp($u, 500);
+        $this->buy($u, $c, 4)->assertSuccessful();
+        Carbon::setTestNow(now()->addMinutes(31));
+        Verity::close($c->verity_ref);
+        Carbon::setTestNow(now()->addMinutes(5));
+        Verity::draw($c->verity_ref);
+        $w = Winner::query()->where('type', 'main')->with('entry')->firstOrFail();
+        $this->app['auth']->forgetGuards();
+        $r = $this->getJson('/api/competitions/'.$c->slug)->assertOk();
+        $this->assertSame(['Rosa D.', (int) $w->entry->number], [$r->json('drawResult.winners.0.name'), $r->json('drawResult.winners.0.ticketNumber')]);
+        $this->assertSame('/verity/competitions/'.$c->verity_ref.'/verification', $r->json('drawResult.recordUrl'));
+        $this->get($r->json('drawResult.recordUrl'))->assertOk()->assertHeader('content-type', 'application/json');
+    }
+
     public function test_the_admin_pages_take_the_csv_files_and_delete_them_afterwards(): void
     {
         \Illuminate\Support\Facades\Storage::fake('local');

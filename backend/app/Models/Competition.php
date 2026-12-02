@@ -35,7 +35,7 @@ class Competition extends Model
 
     protected function casts(): array
     {
-        return [
+        return ['plan' => 'array', 
             'presets' => 'array',
             'skill_options' => 'array',
             'tags' => 'array',

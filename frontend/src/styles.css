@@ -853,3 +853,8 @@ a{color:var(--green)}a:hover{color:var(--green-hover)}
 @media (min-width:900px){.glance{grid-template-columns:1fr 1fr;column-gap:32px}}
 .members-note{margin:0;padding:10px 14px;border-radius:12px;border:1px solid rgba(47,211,107,.4);background:rgba(47,211,107,.08);color:var(--text-2);font-size:15px;line-height:1.5}
 .members-note b{color:#fff}
+
+/* SOW 2.4: the winners, straight after the draw */
+.draw-result .dr-list{list-style:none;margin:0;padding:6px 18px 4px;display:grid;gap:8px}
+.draw-result .dr-list b{color:var(--green)}
+.draw-result .dr-links{display:flex;flex-wrap:wrap;gap:4px 18px;padding:0 18px 12px;margin:0;font-size:14px}
