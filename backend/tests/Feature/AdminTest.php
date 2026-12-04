@@ -66,6 +66,7 @@ class AdminTest extends TestCase
         $this->seed(\Database\Seeders\DemoSeeder::class);
         Setting::put('feature_vault_case', '1');
         Setting::put('feature_referrals', '1');
+        Setting::put('feature_platform_api', '1');
         $admin = $this->admin();
         $admin->saveAppAuthenticationSecret(app(AppAuthentication::class)->generateSecret());
         $this->actingAs($admin->refresh());

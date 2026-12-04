@@ -45,4 +45,11 @@ describe("At a glance (amendment 8)", () => {
     expect(instant).toContain("When you find out");
     expect(instant).not.toContain("How to watch");
   });
+
+  it("a live draw links to its live stream (a link, never an embed) until it is drawn (SOW 2.4)", async () => {
+    const { html } = await new Browser(site.origin).page("/competitions/250-tax-free-cash");
+    expect(html).toMatch(/data-testid="watch-live" href="https:\/\/www\.facebook\.com\/example\/live" target="_blank" rel="noopener noreferrer">Watch The Draw Live/);
+    expect(html).not.toMatch(/<iframe/);
+    expect(html).not.toMatch(/data-testid="draw-result"/);
+  });
 });

@@ -70,8 +70,13 @@ Read before every task. If a request conflicts with this, stop and ask.
   (checkout, voucher redeem). Postal entries are never capped or counted. Players see a neutral notice, never the numbers.
 - Ticket prices change only through price rules (`App\Services\PriceRules`, amendment 5); `maxTickets` never
   changes after publish. The skill question is optional per competition (`skill_enabled`, amendment 6).
-- Amendment 2: `/api/v1` is read-only (tokens hashed, admin role only); webhooks are signed and sent only by
+- Scope is the final SOW and Terms of 1 December 2026 (`docs/scope.md` maps every item). The API with webhooks is an
+  optional extra (£1,500): `/api/v1` and webhooks stay behind `feature_platform_api`, off by default; never switch it on
+  in a migration or seeder. When on: read-only, tokens hashed, admin role only, webhooks signed and sent only by
   `platform:webhooks`. Amendment 27: `platform:export-data` never includes passwords or sign-in secrets.
+- AI pricing assistant (SOW 2.19, `App\Services\PricingAssistant`): only the keys in `FIGURE_KEYS` leave the platform
+  (competition figures, never player data); nothing changes until someone approves a recommendation, which then
+  becomes a price rule; never store Anthropic's error text.
 - Never invent winners, reviews or trust figures. Free postal route always visible.
 - All dates shown in UK time (`frontend/src/lib/time.ts`).
 

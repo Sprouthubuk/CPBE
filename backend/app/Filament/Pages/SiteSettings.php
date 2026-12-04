@@ -51,10 +51,11 @@ class SiteSettings extends Page
         'referral_voucher_days', 'referral_clawback_days', 'referral_flag_after',
         'payment_fee_bp', 'payment_fee_fixed_pence', 'monthly_revenue_target_pence', 'promo_budget_pct', 'vat_pct',
         'google_gtm_id', 'google_ga4_id', 'google_ads_id', 'google_ads_purchase_label', 'weglot_api_key', 'announcement_text', 'announcement_link',
-        'credit_card_monthly_cap_pence', 'draw_watch_default', 'winner_announce_default', 'harm_spend_30d_pence', 'harm_top_ups_24h', 'harm_cards_30d'];
+        'credit_card_monthly_cap_pence', 'draw_watch_default', 'winner_announce_default', 'harm_spend_30d_pence', 'harm_top_ups_24h', 'harm_cards_30d',
+        'pricing_assistant_every_hours', 'pricing_target_margin_pct', 'draw_stream_default'];
 
     /** On/off switches: shown as toggles, saved as 1/0. The features start off; the Code 1.10 guard starts on. */
-    private const FLAGS = ['feature_vault_case', 'feature_referrals', 'code_instant_majority_guard'];
+    private const FLAGS = ['feature_vault_case', 'feature_referrals', 'code_instant_majority_guard', 'feature_platform_api', 'pricing_assistant_scheduled'];
 
     public function mount(): void
     {
@@ -159,6 +160,8 @@ class SiteSettings extends Page
             ]),
             Section::make('On Every Competition')->description('Amendment 8: how to watch the draw and how the winner is announced, unless a competition sets its own.')->columns(1)->collapsible()->components([
                 \Filament\Forms\Components\TextInput::make('draw_watch_default')->label('How to watch the draw')->maxLength(200),
+                \Filament\Forms\Components\TextInput::make('draw_stream_default')->label('Live stream link (https)')->url()->startsWith(['https://'])->maxLength(300)
+                    ->helperText('Where draws are streamed, e.g. your Facebook page\'s live videos. Shown as "Watch Live" on every live draw.'),
                 \Filament\Forms\Components\TextInput::make('winner_announce_default')->label('How the winner is announced')->maxLength(200),
             ]),
             Section::make('Player Protection (Voluntary Code)')->description('Amendment 11. Credit cards: never for instant wins, top-ups or memberships, and no more than this a month on draws (the Code says £250). Harm indicators raise a flag in Player Protection for a person to review.')
@@ -173,6 +176,18 @@ class SiteSettings extends Page
             Section::make('Sales')->components([
                 Text::make($open ? 'Sales are OPEN: players can buy, top up and enter.' : 'Sales are CLOSED: the site shows “Entries open soon”. Competitions, prizes and the free postal route stay visible.'),
                 Actions::make([$this->salesAction()]),
+            ]),
+            Section::make('AI Pricing Assistant')->description(fn () => \App\Services\PricingAssistant::configured()
+                ? 'Claude checks live competitions and suggests price, bonus and bundle changes in Competitions → Pricing Assistant. Nothing changes until you approve it.'
+                : 'Waiting for its API key (ANTHROPIC_API_KEY on the server).')->columns(3)->collapsible()->components([
+                Toggle::make('pricing_assistant_scheduled')->label('Check live competitions automatically'),
+                TextInput::make('pricing_assistant_every_hours')->label('Every (hours)')->integer()->minValue(1)->maxValue(24)->required(),
+                TextInput::make('pricing_target_margin_pct')->label('Target margin (%)')->integer()->minValue(0)->maxValue(90)->required()
+                    ->helperText('Used by the assistant and the target figures in the reports.'),
+            ]),
+            Section::make('API & Webhooks')->description('The read-only API and webhooks for your own tools (SOW section 3.3). An optional extra: switched off until it is added to your agreement.')->collapsible()->components([
+                Toggle::make('feature_platform_api')->label('API and webhooks on')
+                    ->helperText('Turns on /api/v1 and webhook sending, and shows API Tokens and Webhooks under Site.'),
             ]),
             Section::make('Data Export')->description('A full copy of the database goes to your own storage on the 1st of every month (amendment 27). Passwords and sign-in secrets are left out.')->components([
                 Text::make(fn () => ($last = Setting::get('data_export_last')) ? 'Last export: '.$last : 'No export yet.'),

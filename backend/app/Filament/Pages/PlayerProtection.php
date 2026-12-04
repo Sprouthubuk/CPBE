@@ -84,4 +84,10 @@ class PlayerProtection extends Page implements HasTable
                     }),
             ]);
     }
+
+    /** SOW 2.14: every report says when its figures were worked out. */
+    public function getSubheading(): ?string
+    {
+        return 'Last updated '.now('Europe/London')->format('j M Y, H:i').' UK time.';
+    }
 }

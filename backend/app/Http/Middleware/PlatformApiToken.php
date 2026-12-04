@@ -11,6 +11,9 @@ class PlatformApiToken
 {
     public function handle(Request $request, Closure $next)
     {
+        if (! \App\Models\Setting::bool('feature_platform_api')) {
+            return response()->json(['message' => 'Not found.', 'code' => 'api_off'], 404);
+        }
         $token = ApiToken::findActive($request->bearerToken());
         if (! $token) {
             return response()->json(['message' => 'A valid API token is needed.', 'code' => 'api_token'], 401);

@@ -55,7 +55,10 @@ competition's own text, or the defaults from Admin → Settings → On Every Com
 (amendment 6: false unless the competition switches its question on). Amendment 4: `CompetitionSummary.membersOnly`
 is `[tierName]` when only members of those tiers may buy (null for everyone; postal entry stays open to all), and
 `CompetitionDetail.memberPricePence` is the signed-in member's price after their tier's ticket discount (null
-otherwise). Refusal for a non-member: "This competition is for members only. You can still enter free by post."
+otherwise). SOW 2.4: `CompetitionDetail.streamUrl` is the https link to the draw's live stream (the competition's own
+or the Settings default; shown as a link, never embedded) and `drawResult` is null until the draw, then
+`{ drawnAt, verifyUrl, recordUrl, winners: [{ name, prizeName, ticketNumber }] }`, where `recordUrl` is Verity's draw
+record (JSON) for anyone to download and check. Refusal for a non-member: "This competition is for members only. You can still enter free by post."
 
 ## Automatic pricing and offers (amendment 5)
 
@@ -245,7 +248,11 @@ refund within `referral_clawback_days` takes back unused rewards. `/r/{code}` on
 the player tries.
 `Me.limitsPrompt` is true until the player has set or skipped spending limits (see checkout step 1).
 
-## Platform API and webhooks (amendment 2)
+## Platform API and webhooks (amendment 2; an optional extra under SOW 3.3 and 4)
+
+Switched off until the Client buys it (£1,500, SOW 4): Admin → Settings → API & Webhooks (`feature_platform_api`).
+While off, every `/api/v1` request is `404 { code: "api_off" }`, no webhook is queued or sent, and the API Tokens and
+Webhooks screens are hidden.
 
 Read-only access to the Platform's data for any tool the Client chooses (accounting, CRM, reporting). Tokens are made
 in Admin → Site → API Tokens (admin role), shown once, stored only as a SHA-256 hash, and can be revoked. Send

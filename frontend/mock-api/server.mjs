@@ -65,6 +65,8 @@ function detail(c, user) {
     howToWatch: c.type === "draw" ? "Streamed live: the link is posted on our social pages before the draw." : null,
     winnerAnnounced: "We contact the winner by email and phone, then show their first name and initial on our Winners page.",
     hasSkillQuestion: Boolean(SKILL[c.slug]),
+    streamUrl: c.type === "draw" ? "https://www.facebook.com/example/live" : null,
+    drawResult: c.drawResult ?? null,
     heldByMe: held,
     bundles: c.bundles ?? [],
     cashAlternativePence: c.cashAlternativePence ?? null,
@@ -289,7 +291,7 @@ route("GET", "/api/recommendations", (req, res, { query }) => {
 route("GET", "/api/experiments", (req, res) => send(res, 200, { data: {} }));
 route("POST", "/api/experiments/:key/seen", (req, res) => send(res, 200, { ok: true }));
 route("GET", "/api/entry-lists/:slug", (req, res, { params }) => { const c = bySlug.get(params.slug); return c ? send(res, 200, { competition: c, data: [{ ticket: 1, name: "N***** B.", source: "paid", prizeName: null }, { ticket: 2, name: "E**** A.", source: "postal", prizeName: c.type === "instant" ? "Single One" : null }], hasMore: false }) : fail(res, 404, "Not found"); });
-route("GET", "/api/pages/:slug", (req, res, { params }) => send(res, 200, { title: { terms: "Terms & Conditions", privacy: "Privacy Policy", cookies: "Cookie Policy", complaints: "Complaints", "free-entry": "Free Entry Terms", "player-protection": "Player Protection" }[params.slug] ?? "Page", updatedAt: iso(now - 10 * DAY), version: "1.0", html: `<h2 id="about">1. About Us</h2><p>Brand Name is a trading name of [Company name TBC].</p><h2 id="who">2. Who Can Enter</h2><p>UK residents aged 18 or over.</p>`, headings: [{ id: "about", text: "1. About Us" }, { id: "who", text: "2. Who Can Enter" }] }));
+route("GET", "/api/pages/:slug", (req, res, { params }) => send(res, 200, { title: { terms: "Terms & Conditions", privacy: "Privacy Policy", cookies: "Cookie Policy", complaints: "Complaints", "free-entry": "Free Entry Terms", "player-protection": "Responsible Play Policy", "website-terms": "Website Terms Of Use" }[params.slug] ?? "Page", updatedAt: iso(now - 10 * DAY), version: "1.0", html: `<h2 id="about">1. About Us</h2><p>Brand Name is a trading name of [Company name TBC].</p><h2 id="who">2. Who Can Enter</h2><p>UK residents aged 18 or over.</p>`, headings: [{ id: "about", text: "1. About Us" }, { id: "who", text: "2. Who Can Enter" }] }));
 route("POST", "/api/contact", async (req, res) => { const b = await readJson(req); if (!b.message || String(b.message).length < 10) return fail(res, 422, "Please check the form.", { message: ["Tell us a bit more (at least 10 characters)."] }); send(res, 201, { ok: true }); });
 route("POST", "/api/basket/price", async (req, res, { user }) => { const b = await readJson(req); send(res, 200, price(b.lines, user, b.promoCode)); });
 

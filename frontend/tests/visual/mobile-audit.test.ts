@@ -60,7 +60,8 @@ async function audit(ctx: BrowserContext, base: string, path: string, width: num
     const res = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
     const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
     const kb = (xs: PerformanceResourceTiming[]) => Math.round(xs.reduce((s, x) => s + (x.transferSize || x.encodedBodySize || 0), 0) / 1024);
-    const links = [...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href")!).filter((h) => h.startsWith("/") && !h.startsWith("//"));
+    // Download links (the draw record JSON) are files, not pages.
+    const links = [...document.querySelectorAll("a[href]:not([download])")].map((a) => a.getAttribute("href")!).filter((h) => h.startsWith("/") && !h.startsWith("//"));
     return { out, links, kb: kb(res) + Math.round((nav?.transferSize ?? 0) / 1024), jsKb: kb(res.filter((x) => /\.m?js(\?|$)/.test(x.name))), imgKb: kb(res.filter((x) => x.initiatorType === "img" || /\.(webp|png|jpe?g|avif|svg)(\?|$)/.test(x.name))), requests: res.length };
   }, touch);
   let r: Awaited<ReturnType<typeof run>>;

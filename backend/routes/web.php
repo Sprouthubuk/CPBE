@@ -44,7 +44,7 @@ Route::middleware('web')->group(function () {
     };
     Route::get('/admin/reports/export/{what}.{format}', function (string $what, string $format) use ($allowed) {
         $user = $allowed();
-        abort_unless(in_array($format, ['csv', 'xlsx'], true), 404);
+        abort_unless(in_array($format, ['csv', 'xlsx', 'pdf'], true), 404);
         $r = app(\App\Services\Reports::class);
         $period = array_key_exists((string) request('period'), \App\Services\Reports::PERIODS) ? request('period') : 'month';
         [$from, $to] = $r->range($period);
@@ -57,11 +57,22 @@ Route::middleware('web')->group(function () {
             // Amendment 2: daily totals for the accounts, as columns or as journal lines.
             'daily' => ($rows = $r->dailyTotals($from, $to)) ? [array_keys($rows[0]), ...array_map(fn ($row) => array_map(fn ($v) => is_int($v) ? $v / 100 : $v, array_values($row)), $rows)] : [['Date']],
             'journal' => $r->journal($from, $to),
+            // SOW 2.14 (after): each finished competition against its plan and earlier ones.
+            'finished' => [['Competition', 'Type', 'Closed', 'Sold', 'Max', 'Sold %', 'Revenue £', 'Prizes £', 'Fees £', 'Other costs £', 'Gross profit £', 'Profit £', 'Margin %', 'Against plan £', 'Margin vs earlier (pts)'],
+                ...$r->finished($from, $to)->map(fn ($c) => [$c['title'], $c['type'], $c['closedAt']->timezone('Europe/London')->format('Y-m-d'), $c['sold'], $c['max'], $c['soldPct'],
+                    $c['revenue'] / 100, $c['prizes'] / 100, $c['fees'] / 100, $c['otherCosts'] / 100, $c['grossProfit'] / 100, $c['profit'] / 100, $c['marginPct'],
+                    $c['vsPlan'] !== null ? $c['vsPlan'] / 100 : null, $c['vsEarlierPts']])->all()],
             default => abort(404),
         };
         \App\Models\AdminAction::record($user, 'report.exported', $what, null, ['format' => $format, 'period' => $period]);
 
-        return \App\Support\Spreadsheet::download($rows, "{$what}-{$period}-".now('Europe/London')->format('Y-m-d'), $format);
+        $name = "{$what}-{$period}-".now('Europe/London')->format('Y-m-d');
+        if ($format === 'pdf') {
+            return \Barryvdh\DomPDF\Facade\Pdf::loadView('admin.report-table-pdf', ['rows' => $rows, 'title' => ucfirst($what).' Report',
+                'period' => \App\Services\Reports::PERIODS[$period]])->setPaper('a4', 'landscape')->download($name.'.pdf');
+        }
+
+        return \App\Support\Spreadsheet::download($rows, $name, $format);
     })->name('admin.reports.export');
     Route::get('/admin/reports/print', function () use ($allowed) {
         $allowed();
@@ -69,8 +80,15 @@ Route::middleware('web')->group(function () {
         $period = array_key_exists((string) request('period'), \App\Services\Reports::PERIODS) ? request('period') : 'month';
         [$from, $to, $pf, $pt] = $r->range($period);
 
-        return response()->view('admin.report-print', ['period' => $period, 'company' => $r->company($from, $to), 'customers' => $r->customers($from, $to, $pf, $pt),
-            'competitions' => $r->competitions(), 'marketing' => $r->marketing($from, $to), 'headline' => $r->headline()], 200, ['Cache-Control' => 'no-store, private']);
+        $data = ['period' => $period, 'company' => $r->company($from, $to), 'customers' => $r->customers($from, $to, $pf, $pt),
+            'competitions' => $r->competitions(), 'marketing' => $r->marketing($from, $to), 'headline' => $r->headline()];
+        // SOW 2.14: the summary as a real PDF download (?pdf=1), or the printable page.
+        if (request()->boolean('pdf')) {
+            return \Barryvdh\DomPDF\Facade\Pdf::loadView('admin.report-print', $data + ['pdf' => true])->setPaper('a4')
+                ->download('business-report-'.$period.'-'.now('Europe/London')->format('Y-m-d').'.pdf');
+        }
+
+        return response()->view('admin.report-print', $data, 200, ['Cache-Control' => 'no-store, private']);
     })->name('admin.reports.print');
 });
 

@@ -22,6 +22,26 @@ use Tests\TestCase;
 /** Amendment 2: API and webhook access to the Platform and the Client's data. */
 class PlatformApiTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        \App\Models\Setting::put('feature_platform_api', '1');
+    }
+
+    public function test_the_api_and_webhooks_are_an_optional_extra_switched_off_until_bought(): void
+    {
+        \App\Models\Setting::put('feature_platform_api', '0');
+        $plain = $this->token();
+        $this->withToken($plain)->getJson('/api/v1/orders')->assertNotFound()->assertJsonPath('code', 'api_off');
+        WebhookEndpoint::query()->create(['name' => 'CRM', 'url' => 'https://crm.example.com/hook', 'events' => ['player.registered']]);
+        $this->player();
+        $this->assertSame(0, WebhookDelivery::query()->count());
+        Filament::setCurrentPanel('admin');
+        $a = User::factory()->admin()->create(['admin_role' => 'admin']);
+        $a->saveAppAuthenticationSecret(app(AppAuthentication::class)->generateSecret());
+        $this->actingAs($a->refresh())->get('/admin/api-tokens')->assertForbidden();
+    }
+
     private function token(): string
     {
         return ApiToken::issue('Accounts', $this->admin())[1];

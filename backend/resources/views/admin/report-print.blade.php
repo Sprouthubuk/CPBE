@@ -6,7 +6,7 @@
 <body>
 <h1>{{ config('app.name') }} · Business Report</h1>
 <div class="muted">{{ \App\Services\Reports::PERIODS[$period] }} · prepared {{ now('Europe/London')->format('j M Y, H:i') }} (UK time)</div>
-<button class="print" onclick="window.print()">Print or save as PDF</button>
+@empty($pdf)<button class="print" onclick="window.print()">Print or save as PDF</button>@endempty
 <h2>Sales</h2>
 <table><tr><th>Today</th><th>7 days</th><th>30 days</th><th>12 months</th><th>All time</th></tr><tr>@foreach (['today', 'week', 'month', 'year', 'all'] as $k)<td>{{ $m($headline[$k]) }}</td>@endforeach</tr></table>
 <h2>Company</h2>

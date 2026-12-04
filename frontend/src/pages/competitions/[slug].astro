@@ -62,6 +62,14 @@ const category = isDraw ? (c.tags.includes("cash") ? "Cash" : c.tags.includes("t
         <span>Closes {ukDateTime(c.closesAt)}</span>
         {isDraw && <span>Max {formatCount(c.maxTickets)} entries</span>}
       </div>
+      {c.drawResult && (
+        <div class="panel draw-result" data-testid="draw-result">
+          <div class="panel-hd"><span>{c.drawResult.winners.length > 1 ? "The Winners" : "The Winner"}</span><b>Drawn {ukDateTime(c.drawResult.drawnAt)}</b></div>
+          <ul class="dr-list">{c.drawResult.winners.map((w) => <li><b>{w.name}</b>{" "}<span>{w.prizeName}{w.ticketNumber !== null ? ` · ticket ${w.ticketNumber}` : ""}</span></li>)}</ul>
+          <p class="dr-links"><a class="tap" href={c.drawResult.verifyUrl}>Check the draw</a>{" "}<a class="tap" href={c.drawResult.recordUrl} download={`draw-record-${c.verityRef}.json`}>Download the draw record</a></p>
+        </div>
+      )}
+      {isDraw && !c.drawResult && c.streamUrl && <a class="btn btn-o tap" data-testid="watch-live" href={c.streamUrl} target="_blank" rel="noopener noreferrer">Watch The Draw Live{c.drawAt ? ` · ${ukDateTime(c.drawAt)}` : ""}</a>}
       <div class="panel">
         <div class="panel-hd"><span>{opensLater ? "Entries open in" : isDraw ? "Throw starts in" : "Closes in"}</span>{isDraw && !opensLater && <b>Winner picked at random</b>}</div>
         <Countdown until={opensLater ?? (isDraw && c.drawAt ? c.drawAt : c.closesAt)} />
@@ -160,7 +168,7 @@ const category = isDraw ? (c.tags.includes("cash") ? "Cash" : c.tags.includes("t
       <div><dt>How to enter</dt><dd>Choose your tickets and pay by card or from your wallet{c.hasSkillQuestion ? ", answering the question at checkout" : ""}. Or <a href="/free-entry">enter free by post</a> with the same chance.</dd></div>
       <div><dt>Price</dt><dd>{formatPence(c.pricePence)} a ticket{c.offer && c.basePricePence > c.pricePence ? ` (${c.offer.label}, usually ${formatPence(c.basePricePence)})` : ""}</dd></div>
       <div><dt>{isDraw ? "When the draw is" : "When you find out"}</dt><dd>{isDraw ? (c.drawAt ? `${ukDateTime(c.drawAt)}, after entries close` : `When entries close, ${ukDateTime(c.closesAt)}`) : `Straight away: every ticket's result is revealed when you play it. Closes ${ukDateTime(c.closesAt)}.`}</dd></div>
-      {isDraw && c.howToWatch && <div><dt>How to watch</dt><dd>{c.howToWatch}</dd></div>}
+      {isDraw && (c.howToWatch || c.streamUrl) && <div><dt>How to watch</dt><dd>{c.howToWatch}{c.streamUrl && <>{c.howToWatch ? " " : ""}<a href={c.streamUrl} target="_blank" rel="noopener noreferrer">Watch the live stream</a>.</>}</dd></div>}
       {c.winnerAnnounced && <div><dt>How the winner is announced</dt><dd>{c.winnerAnnounced}</dd></div>}
       <div><dt>How winners are chosen</dt><dd>At random by our draw engine, from a public random number anyone can check. Prizes are awarded in accordance with the laws of chance.</dd></div>
     </dl>

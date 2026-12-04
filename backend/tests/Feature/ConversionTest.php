@@ -166,6 +166,22 @@ class ConversionTest extends TestCase
         $this->assertSame([1234, 500], CostEntry::query()->orderBy('date')->pluck('amount_pence')->all());
     }
 
+    public function test_google_ads_spend_is_imported_as_marketing_costs_and_updated_through_the_day(): void
+    {
+        config(['services.google_ads' => ['customer_id' => '123-456-7890', 'login_customer_id' => '', 'developer_token' => 'dev', 'client_id' => 'c',
+            'client_secret' => 's', 'refresh_token' => 'r', 'api_version' => 'v26']]);
+        Http::fake([
+            'oauth2.googleapis.com/*' => Http::response(['access_token' => 'ya29.x']),
+            'googleads.googleapis.com/*' => Http::sequence()
+                ->push(['results' => [['segments' => ['date' => '2026-11-20'], 'metrics' => ['costMicros' => '12340000']], ['segments' => ['date' => '2026-11-21'], 'metrics' => ['costMicros' => '1000000']]]])
+                ->push(['results' => [['segments' => ['date' => '2026-11-21'], 'metrics' => ['costMicros' => '2500000']]]]),
+        ]);
+        $this->artisan('platform:conversion --ad-spend')->assertSuccessful();
+        $this->artisan('platform:conversion --ad-spend')->assertSuccessful();
+        $this->assertSame([1234, 250], CostEntry::query()->where('channel', 'google')->orderBy('date')->pluck('amount_pence')->all());
+        Http::assertSent(fn ($r) => str_contains($r->url(), '/v26/customers/1234567890/googleAds:search') && $r->hasHeader('developer-token', 'dev') && str_contains($r['query'], 'metrics.cost_micros'));
+    }
+
     public function test_google_and_weglot_settings_reach_the_site_only_when_valid(): void
     {
         \App\Models\Setting::put('google_ga4_id', 'G-ABC123XYZ');
