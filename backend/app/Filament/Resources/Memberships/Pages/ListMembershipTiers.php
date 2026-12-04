@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Memberships\Pages;
 
 use App\Filament\Resources\Memberships\MembershipTierResource;
+use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
 
 class ListMembershipTiers extends ListRecords
@@ -11,6 +12,6 @@ class ListMembershipTiers extends ListRecords
 
     protected function getHeaderActions(): array
     {
-        return [\Filament\Actions\CreateAction::make()];
+        return [CreateAction::make()];
     }
 }

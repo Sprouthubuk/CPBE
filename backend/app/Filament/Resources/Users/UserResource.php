@@ -2,13 +2,18 @@
 
 namespace App\Filament\Resources\Users;
 
+use App\Exceptions\RefusedException;
 use App\Filament\Resources\Users\Pages\EditUser;
 use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Filament\Support\Money;
 use App\Models\AdminAction;
+use App\Models\LoyaltyProgramme;
 use App\Models\User;
+use App\Services\Loyalty;
 use App\Services\Settings;
 use App\Services\Wallet;
+use App\Support\PersonalData;
+use App\Support\Roles;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -37,7 +42,7 @@ class UserResource extends Resource
     /** Admin roles (App\Support\Roles): the players area. */
     public static function canAccess(): bool
     {
-        return \App\Support\Roles::allows('players');
+        return Roles::allows('players');
     }
 
     protected static ?string $model = User::class;
@@ -134,25 +139,25 @@ class UserResource extends Resource
                             AdminAction::record(auth()->user(), 'player.data_exported', (string) $u->id, $data['reason']);
 
                             return response()->streamDownload(
-                                fn () => print (json_encode(\App\Support\PersonalData::export($u), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
+                                fn () => print (json_encode(PersonalData::export($u), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
                                 'personal-data-'.$u->id.'-'.now()->format('Y-m-d').'.json', ['Content-Type' => 'application/json']);
                         }),
                     Action::make('points')->label('Adjust loyalty points')->icon(Heroicon::OutlinedStar)
-                        ->visible(fn (User $u) => ! $u->is_admin && \App\Models\LoyaltyProgramme::query()->exists() && \App\Support\Roles::allows('marketing'))
+                        ->visible(fn (User $u) => ! $u->is_admin && LoyaltyProgramme::query()->exists() && Roles::allows('marketing'))
                         ->schema([
-                            Select::make('programme')->options(fn () => \App\Models\LoyaltyProgramme::query()->pluck('name', 'id')->all())->required(),
+                            Select::make('programme')->options(fn () => LoyaltyProgramme::query()->pluck('name', 'id')->all())->required(),
                             TextInput::make('points')->integer()->required()->helperText('Negative to take points off.')->rule('not_in:0'),
                             Textarea::make('reason')->required()->maxLength(300),
                         ])
                         ->action(function (User $u, array $data) {
-                            app(\App\Services\Loyalty::class)->adjust(auth()->user(), $u, \App\Models\LoyaltyProgramme::query()->findOrFail($data['programme']), (int) $data['points'], $data['reason']);
+                            app(Loyalty::class)->adjust(auth()->user(), $u, LoyaltyProgramme::query()->findOrFail($data['programme']), (int) $data['points'], $data['reason']);
                             Notification::make()->success()->title('Points adjusted')->send();
                         }),
                     Action::make('role')->label('Admin role')->icon(Heroicon::OutlinedKey)
-                        ->visible(fn (User $u) => $u->id !== auth()->id() && \App\Support\Roles::allows('team'))
+                        ->visible(fn (User $u) => $u->id !== auth()->id() && Roles::allows('team'))
                         ->schema([
-                            Select::make('role')->label('Role')->options(['none' => 'No admin access (player)'] + \App\Support\Roles::ROLES)
-                                ->default(fn (User $u) => \App\Support\Roles::of($u) ?? 'none')->required(),
+                            Select::make('role')->label('Role')->options(['none' => 'No admin access (player)'] + Roles::ROLES)
+                                ->default(fn (User $u) => Roles::of($u) ?? 'none')->required(),
                             Textarea::make('reason')->required()->maxLength(300),
                         ])
                         ->action(function (User $u, array $data) {
@@ -204,7 +209,7 @@ class UserResource extends Resource
                             $ref = 'admin-debit:'.Str::uuid();
                             try {
                                 app(Wallet::class)->adminDebit($u->id, $data['bucket'], $pence, 'Removed by us · '.mb_substr($data['reason'], 0, 80), $ref);
-                            } catch (\App\Exceptions\RefusedException $e) {
+                            } catch (RefusedException $e) {
                                 Notification::make()->danger()->title('Not removed')->body($e->getMessage())->send();
 
                                 return;

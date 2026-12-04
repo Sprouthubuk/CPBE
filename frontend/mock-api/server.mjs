@@ -240,9 +240,9 @@ function spendWallet(u, amount) {
 const routes = [];
 const route = (method, pattern, fn) => routes.push({ method, re: new RegExp(`^${pattern.replace(/:(\w+)/g, "(?<$1>[^/]+)")}$`), fn });
 
-route("GET", "/sanctum/csrf-cookie", (req, res) => { res.writeHead(204, { "Set-Cookie": `XSRF-TOKEN=${crypto.randomBytes(12).toString("hex")}; Path=/; SameSite=Lax` }); res.end(); });
-route("GET", "/api/health", (req, res) => send(res, 200, { status: "ok", checks: { database: "ok", scheduler: "ok" } }));
-route("GET", "/api/site", (req, res) => send(res, 200, { salesOpen: true, minDepositPence: 500, minCardPence: 100, minWithdrawalPence: 2000, maxTopUpPence: 50000, featuredSlug: "treble-twenty-cash-claw", socials: { instagram: "https://instagram.com/example", facebook: "https://facebook.com/groups/example", whatsapp: "https://chat.whatsapp.com/example", tiktok: null }, supportEmail: "hello@example.co.uk", metaPixelId: process.env.MOCK_PIXEL_ID ?? null,
+route("GET", "/sanctum/csrf-cookie", (_req, res) => { res.writeHead(204, { "Set-Cookie": `XSRF-TOKEN=${crypto.randomBytes(12).toString("hex")}; Path=/; SameSite=Lax` }); res.end(); });
+route("GET", "/api/health", (_req, res) => send(res, 200, { status: "ok", checks: { database: "ok", scheduler: "ok" } }));
+route("GET", "/api/site", (_req, res) => send(res, 200, { salesOpen: true, minDepositPence: 500, minCardPence: 100, minWithdrawalPence: 2000, maxTopUpPence: 50000, featuredSlug: "treble-twenty-cash-claw", socials: { instagram: "https://instagram.com/example", facebook: "https://facebook.com/groups/example", whatsapp: "https://chat.whatsapp.com/example", tiktok: null }, supportEmail: "hello@example.co.uk", metaPixelId: process.env.MOCK_PIXEL_ID ?? null,
   // Both features are on in the mock so the pages can be seen and tested; the real site starts with them off.
   vaultCase: process.env.MOCK_FEATURES === "off" ? null : { available: true, chipsPence: [500, 1000, 2000, 5000], minPence: 500, maxPence: 10000, bonusPct: 10 },
   loyalty: process.env.MOCK_FEATURES !== "off",
@@ -251,10 +251,10 @@ route("GET", "/api/site", (req, res) => send(res, 200, { salesOpen: true, minDep
   translation: null,
   announcement: null,
   referrals: process.env.MOCK_FEATURES === "off" ? null : { rewardType: "tickets", rewardTickets: 10, rewardCreditPence: 200, minPurchasePence: 500 } }));
-route("GET", "/api/competitions", (req, res, { query }) => send(res, 200, { data: COMPS.filter((c) => !query.get("type") || c.type === query.get("type")) }));
-route("GET", "/api/competitions/:slug", (req, res, { params, user }) => { const c = bySlug.get(params.slug); return c ? send(res, 200, detail(c, user)) : fail(res, 404, "Not found"); });
-route("GET", "/api/winners/instant", (req, res) => send(res, 200, { data: [0, 1, 2, 3, 4].map((i) => ({ id: `w${i}`, name: "Emmie A.", prizeName: i ? "£0.50 site credit" : "£0.25 site credit", valuePence: i ? 50 : 25, game: i ? "balloon_pop" : "hook_a_duck", gameLabel: i ? "Balloon Pop" : "Hook a Duck", competitionTitle: i ? "Double Top Pop" : "Hook A Duck At The Oche", at: iso(now - (53 + i) * 6e4) })), hasMore: false }));
-route("GET", "/api/winners/draws", (req, res) => send(res, 200, { data: [{ id: "d1", name: "Natalie B.", prizeName: "£50 Supermarket Voucher", competitionTitle: "Free – Win A £50 Supermarket Voucher", ticketNumber: null, at: iso(now - 6 * DAY), videoUrl: null, photoUrl: null, verifyUrl: null }] }));
+route("GET", "/api/competitions", (_req, res, { query }) => send(res, 200, { data: COMPS.filter((c) => !query.get("type") || c.type === query.get("type")) }));
+route("GET", "/api/competitions/:slug", (_req, res, { params, user }) => { const c = bySlug.get(params.slug); return c ? send(res, 200, detail(c, user)) : fail(res, 404, "Not found"); });
+route("GET", "/api/winners/instant", (_req, res) => send(res, 200, { data: [0, 1, 2, 3, 4].map((i) => ({ id: `w${i}`, name: "Emmie A.", prizeName: i ? "£0.50 site credit" : "£0.25 site credit", valuePence: i ? 50 : 25, game: i ? "balloon_pop" : "hook_a_duck", gameLabel: i ? "Balloon Pop" : "Hook a Duck", competitionTitle: i ? "Double Top Pop" : "Hook A Duck At The Oche", at: iso(now - (53 + i) * 6e4) })), hasMore: false }));
+route("GET", "/api/winners/draws", (_req, res) => send(res, 200, { data: [{ id: "d1", name: "Natalie B.", prizeName: "£50 Supermarket Voucher", competitionTitle: "Free – Win A £50 Supermarket Voucher", ticketNumber: null, at: iso(now - 6 * DAY), videoUrl: null, photoUrl: null, verifyUrl: null }] }));
 // Like Laravel: every instant prize's winning number, public from publish; won once its ticket sells.
 function winningNumbers(c) {
   const max = 100000; // the mock instant wins have 100,000 tickets
@@ -273,7 +273,7 @@ function winningNumbers(c) {
     return { ticket: next(), prizeName: name, valuePence, type: "site_credit", won, winnerName: won ? "Emmie A." : null, wonAt: won ? iso(now - (k + 1) * 36e5) : null };
   })).sort((a, b) => b.valuePence - a.valuePence || a.ticket - b.ticket);
 }
-route("GET", "/api/competitions/:slug/winning-numbers", (req, res, { params, query }) => {
+route("GET", "/api/competitions/:slug/winning-numbers", (_req, res, { params, query }) => {
   const c = bySlug.get(params.slug);
   if (!c || c.type !== "instant") return fail(res, 404, "Not found");
   const all = winningNumbers(c);
@@ -281,17 +281,17 @@ route("GET", "/api/competitions/:slug/winning-numbers", (req, res, { params, que
   const rows = all.filter((r) => (show === "won" ? r.won : show === "left" ? !r.won : true) && (!q || String(r.ticket) === q) && (!prize || r.prizeName === prize));
   send(res, 200, { competition: c, data: rows.slice((page - 1) * 100, page * 100), total: all.length, won: all.filter((r) => r.won).length, matching: rows.length, hasMore: rows.length > page * 100 });
 });
-route("GET", "/api/entry-lists", (req, res) => send(res, 200, { data: COMPS }));
+route("GET", "/api/entry-lists", (_req, res) => send(res, 200, { data: COMPS }));
 // SOW 2.18: recommendations (live competitions not in the basket), A/B tests (none running in the mock).
-route("GET", "/api/recommendations", (req, res, { query }) => {
+route("GET", "/api/recommendations", (_req, res, { query }) => {
   const exclude = new Set(String(query.get("exclude") ?? "").split(",").filter(Boolean));
   const limit = Math.max(1, Math.min(8, Number(query.get("limit") ?? 4)));
   send(res, 200, { data: COMPS.filter((c) => !exclude.has(c.id) && c.status === "live").slice(0, limit) });
 });
-route("GET", "/api/experiments", (req, res) => send(res, 200, { data: {} }));
-route("POST", "/api/experiments/:key/seen", (req, res) => send(res, 200, { ok: true }));
-route("GET", "/api/entry-lists/:slug", (req, res, { params }) => { const c = bySlug.get(params.slug); return c ? send(res, 200, { competition: c, data: [{ ticket: 1, name: "N***** B.", source: "paid", prizeName: null }, { ticket: 2, name: "E**** A.", source: "postal", prizeName: c.type === "instant" ? "Single One" : null }], hasMore: false }) : fail(res, 404, "Not found"); });
-route("GET", "/api/pages/:slug", (req, res, { params }) => send(res, 200, { title: { terms: "Terms & Conditions", privacy: "Privacy Policy", cookies: "Cookie Policy", complaints: "Complaints", "free-entry": "Free Entry Terms", "player-protection": "Responsible Play Policy", "website-terms": "Website Terms Of Use" }[params.slug] ?? "Page", updatedAt: iso(now - 10 * DAY), version: "1.0", html: `<h2 id="about">1. About Us</h2><p>Brand Name is a trading name of [Company name TBC].</p><h2 id="who">2. Who Can Enter</h2><p>UK residents aged 18 or over.</p>`, headings: [{ id: "about", text: "1. About Us" }, { id: "who", text: "2. Who Can Enter" }] }));
+route("GET", "/api/experiments", (_req, res) => send(res, 200, { data: {} }));
+route("POST", "/api/experiments/:key/seen", (_req, res) => send(res, 200, { ok: true }));
+route("GET", "/api/entry-lists/:slug", (_req, res, { params }) => { const c = bySlug.get(params.slug); return c ? send(res, 200, { competition: c, data: [{ ticket: 1, name: "N***** B.", source: "paid", prizeName: null }, { ticket: 2, name: "E**** A.", source: "postal", prizeName: c.type === "instant" ? "Single One" : null }], hasMore: false }) : fail(res, 404, "Not found"); });
+route("GET", "/api/pages/:slug", (_req, res, { params }) => send(res, 200, { title: { terms: "Terms & Conditions", privacy: "Privacy Policy", cookies: "Cookie Policy", complaints: "Complaints", "free-entry": "Free Entry Terms", "player-protection": "Responsible Play Policy", "website-terms": "Website Terms Of Use" }[params.slug] ?? "Page", updatedAt: iso(now - 10 * DAY), version: "1.0", html: `<h2 id="about">1. About Us</h2><p>Brand Name is a trading name of [Company name TBC].</p><h2 id="who">2. Who Can Enter</h2><p>UK residents aged 18 or over.</p>`, headings: [{ id: "about", text: "1. About Us" }, { id: "who", text: "2. Who Can Enter" }] }));
 route("POST", "/api/contact", async (req, res) => { const b = await readJson(req); if (!b.message || String(b.message).length < 10) return fail(res, 422, "Please check the form.", { message: ["Tell us a bit more (at least 10 characters)."] }); send(res, 201, { ok: true }); });
 route("POST", "/api/basket/price", async (req, res, { user }) => { const b = await readJson(req); send(res, 200, price(b.lines, user, b.promoCode)); });
 
@@ -303,13 +303,13 @@ route("POST", "/api/vault-case", async (req, res) => {
   if (b.replaces && boxes.get(b.replaces)?.status === "built") boxes.get(b.replaces).status = "released";
   send(res, 201, boxJson(packBox(budget, b.mode, crypto.randomInt(1, 1e6))));
 });
-route("POST", "/api/vault-case/:id/added", (req, res, { params }) => {
+route("POST", "/api/vault-case/:id/added", (_req, res, { params }) => {
   const box = boxes.get(params.id);
   if (!box || box.status === "released" || box.status === "paid") return send(res, 410, { message: "This box has gone. Please shake a new one.", code: "vault_case_gone" });
   box.status = "added"; box.expiresAt = iso(Date.now() + 10 * 6e4);
   send(res, 200, boxJson(box));
 });
-route("GET", "/api/referrals/:code", (req, res, { params }) => {
+route("GET", "/api/referrals/:code", (_req, res, { params }) => {
   const u = [...users.values()].find((x) => x.referralCode === String(params.code).toUpperCase());
   return u ? send(res, 200, { code: u.referralCode, firstName: u.firstName }) : fail(res, 404, "Not found.");
 });
@@ -342,15 +342,15 @@ route("POST", "/api/auth/login", async (req, res) => {
   send(res, 200, meJson(u), { "Set-Cookie": startSession(u) });
 });
 route("POST", "/api/auth/logout", (req, res) => { sessions.delete(parseCookies(req).cp_session); send(res, 204, undefined, { "Set-Cookie": "cp_session=; Path=/; Max-Age=0" }); });
-route("POST", "/api/auth/forgot-password", (req, res) => send(res, 200, { ok: true }));
+route("POST", "/api/auth/forgot-password", (_req, res) => send(res, 200, { ok: true }));
 route("POST", "/api/auth/reset-password", async (req, res) => { const b = await readJson(req); return !b.token ? fail(res, 422, "That reset link has expired.") : send(res, 200, { ok: true }); });
-route("POST", "/api/auth/email/resend", (req, res, { user }) => user ? send(res, 200, { ok: true }) : fail(res, 401, "Unauthenticated."));
-route("POST", "/api/test/verify", (req, res, { user }) => { if (!user) return fail(res, 401, "Unauthenticated."); user.emailVerified = true; send(res, 200, meJson(user)); });
+route("POST", "/api/auth/email/resend", (_req, res, { user }) => user ? send(res, 200, { ok: true }) : fail(res, 401, "Unauthenticated."));
+route("POST", "/api/test/verify", (_req, res, { user }) => { if (!user) return fail(res, 401, "Unauthenticated."); user.emailVerified = true; send(res, 200, meJson(user)); });
 
 const authed = (fn) => (req, res, ctx) => ctx.user ? fn(req, res, ctx) : fail(res, 401, "Unauthenticated.");
-route("GET", "/api/me", authed((req, res, { user }) => send(res, 200, meJson(user))));
-route("GET", "/api/me/wallet/transactions", authed((req, res, { user }) => send(res, 200, { data: user.tx.slice(0, 25) })));
-route("GET", "/api/me/tickets", authed((req, res, { user, query }) => {
+route("GET", "/api/me", authed((_req, res, { user }) => send(res, 200, meJson(user))));
+route("GET", "/api/me/wallet/transactions", authed((_req, res, { user }) => send(res, 200, { data: user.tx.slice(0, 25) })));
+route("GET", "/api/me/tickets", authed((_req, res, { user, query }) => {
   const groups = new Map();
   for (const t of user.tickets) {
     const key = `${t.competitionId}|${t.order}`;
@@ -369,7 +369,7 @@ route("GET", "/api/me/tickets", authed((req, res, { user, query }) => {
   if (tab === "past") data = [];
   send(res, 200, { data: data.slice(0, Number(query.get("limit") || 100)) });
 }));
-route("GET", "/api/me/tickets/:number/:competitionId", authed((req, res, { user, query, params }) => {
+route("GET", "/api/me/tickets/:number/:competitionId", authed((_req, res, { user, query, params }) => {
   const { number, competitionId } = params;
   const ts = user.tickets.filter((t) => t.order === number && t.competitionId === competitionId);
   if (!ts.length) return fail(res, 404, "Not found.");
@@ -378,9 +378,9 @@ route("GET", "/api/me/tickets/:number/:competitionId", authed((req, res, { user,
   const slice = ts.slice((page - 1) * 500, page * 500);
   send(res, 200, { competition: { id: c.id, slug: c.slug, title: c.title, type: c.type }, orderNumber: number, data: slice.map((t) => ({ number: t.number, won: t.played && !!t.prize, played: t.played, prizeName: t.played && t.prize ? t.prize.name : null })), total: ts.length, page, perPage: 500, hasMore: page * 500 < ts.length });
 }));
-route("GET", "/api/me/limits", authed((req, res, { user }) => send(res, 200, { dailyDepositPence: null, monthlyDepositPence: null, ...user.limits })));
+route("GET", "/api/me/limits", authed((_req, res, { user }) => send(res, 200, { dailyDepositPence: null, monthlyDepositPence: null, ...user.limits })));
 route("POST", "/api/me/limits", authed(async (req, res, { user }) => { const b = await readJson(req); for (const k of ["dailyDepositPence", "weeklyDepositPence", "monthlyDepositPence"]) if (k in b) user.limits[k] = b[k] ?? null; send(res, 200, { dailyDepositPence: null, monthlyDepositPence: null, ...user.limits }); }));
-route("POST", "/api/me/limits/skip", authed((req, res) => send(res, 200, { ok: true })));
+route("POST", "/api/me/limits/skip", authed((_req, res) => send(res, 200, { ok: true })));
 route("POST", "/api/me/break", authed(async (req, res, { user }) => { const b = await readJson(req); user.limits.coolOffUntil = iso(Date.now() + (Number(b.days) || 1) * DAY); send(res, 200, user.limits); }));
 route("POST", "/api/me/self-exclude", authed(async (req, res, { user }) => { const b = await readJson(req); user.limits.selfExcludedUntil = iso(Date.now() + (Number(b.months) || 6) * 30 * DAY); send(res, 200, user.limits); }));
 route("POST", "/api/me/postal-references", authed(async (req, res) => { const b = await readJson(req); const c = COMPS.find((x) => x.id === b.competitionId); if (!c) return fail(res, 404, "Not found."); send(res, 200, { reference: "PE7K 3M9Q 2R", competitionId: c.id, title: c.title, closesAt: c.closesAt }); }));
@@ -393,7 +393,7 @@ route("POST", "/api/me/deposits", authed(async (req, res, { user }) => { const b
 route("POST", "/api/me/id-check", authed(async (req, res, { user }) => { for await (const _ of req); if (user.idCheck === "pending") return fail(res, 422, "We already have your documents and are checking them."); user.idCheck = "pending"; send(res, 201, { idCheck: "pending" }); }));
 route("POST", "/api/me/withdrawals", authed(async (req, res, { user }) => { const b = await readJson(req); if ((user.idCheck ?? "needed") !== "verified") return fail(res, 403, "We need to check your ID before your first withdrawal. Send your documents below."); const bad = {}; if (!/^[A-Za-z .'-]{2,70}$/.test(b.accountName ?? "")) bad.accountName = ["Use the name on the account, letters only."]; if (!/^\d{6}$/.test(String(b.sortCode ?? "").replace(/\D/g, ""))) bad.sortCode = ["A sort code is 6 numbers."]; if (!/^\d{8}$/.test(String(b.accountNumber ?? "").replace(/\D/g, ""))) bad.accountNumber = ["An account number is 8 numbers."]; if (Object.keys(bad).length) return fail(res, 422, "Please check the form.", bad); if (!(b.amountPence >= 2000) || b.amountPence > user.winnings) return fail(res, 422, "You can withdraw winnings from £20.", { amountPence: ["You can withdraw winnings from £20."] }); send(res, 201, { ok: true }); }));
 
-route("GET", "/api/me/referrals", authed((req, res, { user }) => {
+route("GET", "/api/me/referrals", authed((_req, res, { user }) => {
   user.referralCode ??= crypto.randomBytes(4).toString("hex").toUpperCase().replace(/[01IO]/g, "Z");
   const friends = [...users.values()].filter((x) => x.referredBy === user.email);
   send(res, 200, { code: user.referralCode, link: `${SITE}/r/${user.referralCode}`, stats: { invited: friends.length, qualified: 0, rewards: 0, leftThisMonth: 10, cap: 10 }, scheme: null, schemeClosed: false, rewards: [], rewardType: "tickets", rewardTickets: 10, rewardCreditPence: 200, minPurchasePence: 500, vouchers: user.vouchers ?? [], friends: friends.map((f) => ({ name: `${f.firstName} ${f.lastName.slice(0, 1)}.`, status: "pending", joinedAt: iso(Date.now()) })) });
@@ -403,7 +403,7 @@ const MEMBERSHIP_TIERS = [
   { id: 2, name: "Gold", description: null, pricePence: 1999, perks: ["25 free entries every month", "Enter new competitions 24 hours early"], ineligible: null },
 ];
 const membershipView = (user) => ({ membership: user.membership ?? null, tiers: MEMBERSHIP_TIERS });
-route("GET", "/api/me/membership", authed((req, res, { user }) => send(res, 200, membershipView(user))));
+route("GET", "/api/me/membership", authed((_req, res, { user }) => send(res, 200, membershipView(user))));
 route("POST", "/api/me/membership", authed(async (req, res, { user }) => {
   const b = await readJson(req);
   const tier = MEMBERSHIP_TIERS.find((t) => t.id === b.tierId);
@@ -413,15 +413,15 @@ route("POST", "/api/me/membership", authed(async (req, res, { user }) => {
   user.membership = { id: 1, status: "active", tier, payWith: b.payWith, perksOn: true, periodEnd: new Date(Date.now() + 30 * 864e5).toISOString(), cancelAtPeriodEnd: false, nextTier: null, nextAttemptAt: null, startedAt: new Date().toISOString() };
   send(res, 201, { ...membershipView(user), order: { number: "CM-DEMO", status: "paid" }, redirectUrl: null });
 }));
-route("POST", "/api/me/membership/cancel", authed((req, res, { user }) => { if (!user.membership) return fail(res, 422, "You don’t have a membership."); user.membership.cancelAtPeriodEnd = true; send(res, 200, membershipView(user)); }));
-route("POST", "/api/me/membership/keep", authed((req, res, { user }) => { if (!user.membership) return fail(res, 422, "You don’t have a membership."); user.membership.cancelAtPeriodEnd = false; send(res, 200, membershipView(user)); }));
+route("POST", "/api/me/membership/cancel", authed((_req, res, { user }) => { if (!user.membership) return fail(res, 422, "You don’t have a membership."); user.membership.cancelAtPeriodEnd = true; send(res, 200, membershipView(user)); }));
+route("POST", "/api/me/membership/keep", authed((_req, res, { user }) => { if (!user.membership) return fail(res, 422, "You don’t have a membership."); user.membership.cancelAtPeriodEnd = false; send(res, 200, membershipView(user)); }));
 route("POST", "/api/me/membership/change", authed(async (req, res, { user }) => {
   const b = await readJson(req); const tier = MEMBERSHIP_TIERS.find((t) => t.id === b.tierId);
   if (!user.membership || !tier) return fail(res, 422, "You don’t have a membership.");
   if (tier.pricePence < user.membership.tier.pricePence) user.membership.nextTier = tier.name; else user.membership.tier = tier;
   send(res, 200, membershipView(user));
 }));
-route("GET", "/api/me/loyalty", authed((req, res, { user }) => {
+route("GET", "/api/me/loyalty", authed((_req, res, { user }) => {
   user.points ??= 120;
   send(res, 200, { programmes: [{ id: 1, name: "Rewards Club", description: "Earn points on every order.", balance: user.points, lifetime: user.points, pointsPerPound: 1, expiryDays: 365, expiringSoon: 0,
     tier: { name: "Bronze", benefits: "1x points", multiplierPct: 100 }, nextTier: { name: "Silver", pointsToGo: 500 - user.points },
@@ -442,7 +442,7 @@ route("POST", "/api/me/loyalty/redeem", authed(async (req, res, { user }) => {
   (user.redemptions ??= []).unshift(red);
   send(res, 201, { redemption: { id: red.id, status: red.status, voucherId: null } });
 }));
-route("GET", "/api/me/vouchers/:id/draws", authed((req, res, { user, params }) => {
+route("GET", "/api/me/vouchers/:id/draws", authed((_req, res, { user, params }) => {
   const v = (user.vouchers ?? []).find((x) => String(x.id) === params.id);
   return v ? send(res, 200, { data: COMPS.filter((c) => c.type === "draw") }) : fail(res, 404, "Not found.");
 }));
@@ -484,7 +484,7 @@ route("POST", "/api/checkout", authed(async (req, res, { user }) => {
   if (cardPart === 0) { issue(user, o); return send(res, 201, { order: { number, status: "paid" }, next: "play", redirectUrl: null }); }
   send(res, 201, { order: { number, status: "pending_payment" }, next: "redirect", redirectUrl: `${SELF}/mock-pay/${number}` });
 }));
-route("GET", "/api/orders/:number", authed((req, res, { user, params }) => { const o = orders.get(params.number); return o && o.user === user.email ? send(res, 200, orderJson(o, user)) : fail(res, 404, "Not found"); }));
+route("GET", "/api/orders/:number", authed((_req, res, { user, params }) => { const o = orders.get(params.number); return o && o.user === user.email ? send(res, 200, orderJson(o, user)) : fail(res, 404, "Not found"); }));
 route("POST", "/api/orders/:number/return", authed(async (req, res, { user, params }) => {
   const o = orders.get(params.number);
   if (!o || o.user !== user.email) return fail(res, 404, "Not found");
@@ -498,12 +498,12 @@ route("POST", "/api/orders/:number/return", authed(async (req, res, { user, para
   }
   send(res, 200, orderJson(o, user));
 }));
-route("GET", "/api/orders/:number/repeat", authed((req, res, { user, params }) => {
+route("GET", "/api/orders/:number/repeat", authed((_req, res, { user, params }) => {
   const o = orders.get(params.number);
   if (!o || o.user !== user.email) return fail(res, 404, "Not found");
   send(res, 200, { lines: o.lines.filter((l) => l.paidQuantity > 0).map((l) => ({ competitionId: l.competitionId, quantity: l.paidQuantity, via: "repeat" })), skipped: [] });
 }));
-route("POST", "/api/orders/:number/play", authed((req, res, { user, params }) => {
+route("POST", "/api/orders/:number/play", authed((_req, res, { user, params }) => {
   const o = orders.get(params.number);
   if (!o || o.user !== user.email) return fail(res, 404, "Not found");
   if (o.status !== "paid") return fail(res, 409, "This order isn't paid yet.");
@@ -517,21 +517,21 @@ route("POST", "/api/orders/:number/play", authed((req, res, { user, params }) =>
 }));
 
 // The fake payment page Cashflows would show.
-route("GET", "/mock-pay/:number", (req, res, { params }) => {
+route("GET", "/mock-pay/:number", (_req, res, { params }) => {
   const o = orders.get(params.number);
   if (!o) return fail(res, 404, "Not found");
   res.writeHead(200, { "Content-Type": "text/html" });
   const ok = o.deposit ? `${SITE}/account/wallet?deposit=${o.number}` : `${SITE}/order/${o.number}`;
   res.end(`<!doctype html><title>Mock payment</title><body style="font-family:sans-serif;background:#fff;padding:24px"><h1>Mock Cashflows payment — £${(o.cardPence / 100).toFixed(2)}</h1><p><a id="pay" href="${SELF}/mock-pay/${o.number}/paid">Pay</a> · <a id="fail" href="${SELF}/mock-pay/${o.number}/failed">Decline</a> · <a id="cancel" href="${SITE}/payment/cancelled?order=${o.number}">Cancel</a></p><p hidden>${ok}</p></body>`);
 });
-route("GET", "/mock-pay/:number/:result", (req, res, { params }) => {
+route("GET", "/mock-pay/:number/:result", (_req, res, { params }) => {
   const o = orders.get(params.number);
   if (!o) return fail(res, 404, "Not found");
   o.gateway = params.result === "paid" ? "paid" : "failed";
   const to = o.gateway === "paid" ? (o.deposit ? `${SITE}/account/wallet?deposit=${o.number}` : `${SITE}/order/${o.number}`) : `${SITE}/payment/failed?order=${o.number}`;
   res.writeHead(302, { Location: to }); res.end();
 });
-route("GET", "/media/:file", (req, res, { params }) => {
+route("GET", "/media/:file", (_req, res, { params }) => {
   const f = path.join(DIR, "images", path.basename(params.file));
   if (!fs.existsSync(f)) return fail(res, 404, "Not found");
   res.writeHead(200, { "Content-Type": "image/webp", "Cache-Control": "public, max-age=3600" });

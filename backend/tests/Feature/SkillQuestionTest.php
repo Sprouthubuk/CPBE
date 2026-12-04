@@ -4,8 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Competition;
 use App\Models\Order;
-use App\Models\Setting;
-use App\Services\Publishing;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 

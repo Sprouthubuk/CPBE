@@ -5,6 +5,8 @@ namespace App\Filament\Resources\Integrations;
 use App\Filament\Resources\Integrations\Pages\ListApiTokens;
 use App\Models\AdminAction;
 use App\Models\ApiToken;
+use App\Models\Setting;
+use App\Support\Roles;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -30,7 +32,7 @@ class ApiTokenResource extends Resource
 
     public static function canAccess(): bool
     {
-        return \App\Support\Roles::allows('settings') && \App\Models\Setting::bool('feature_platform_api');
+        return Roles::allows('settings') && Setting::bool('feature_platform_api');
     }
 
     public static function canCreate(): bool

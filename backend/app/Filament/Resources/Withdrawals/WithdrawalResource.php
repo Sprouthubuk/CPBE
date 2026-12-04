@@ -8,6 +8,7 @@ use App\Models\AdminAction;
 use App\Models\Withdrawal;
 use App\Notifications\WithdrawalUpdate;
 use App\Services\Wallet;
+use App\Support\Roles;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
@@ -18,6 +19,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /** Winnings withdrawals: the money left the wallet when requested; an admin pays it, or rejects it and it goes back. */
 class WithdrawalResource extends Resource
@@ -25,7 +27,7 @@ class WithdrawalResource extends Resource
     /** Admin roles (App\Support\Roles): the withdrawals area. */
     public static function canAccess(): bool
     {
-        return \App\Support\Roles::allows('withdrawals');
+        return Roles::allows('withdrawals');
     }
 
     protected static ?string $model = Withdrawal::class;
@@ -92,7 +94,7 @@ class WithdrawalResource extends Resource
                 try {
                     $w->user->notify(new WithdrawalUpdate($w));
                 } catch (\Throwable $e) {
-                    \Illuminate\Support\Facades\Log::warning('Withdrawal email not sent', ['withdrawal' => $w->id]);
+                    Log::warning('Withdrawal email not sent', ['withdrawal' => $w->id]);
                 }
             });
         });

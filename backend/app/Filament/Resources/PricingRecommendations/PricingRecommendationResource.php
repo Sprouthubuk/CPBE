@@ -5,6 +5,7 @@ namespace App\Filament\Resources\PricingRecommendations;
 use App\Filament\Resources\PricingRecommendations\Pages\ListPricingRecommendations;
 use App\Models\PricingRecommendation;
 use App\Services\PricingAssistant;
+use App\Support\Roles;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
@@ -33,7 +34,7 @@ class PricingRecommendationResource extends Resource
 
     public static function canAccess(): bool
     {
-        return \App\Support\Roles::allows('competitions');
+        return Roles::allows('competitions');
     }
 
     public static function canCreate(): bool
@@ -57,7 +58,9 @@ class PricingRecommendationResource extends Resource
             TextColumn::make('reason')->wrap()->limit(220)->placeholder('—'),
             TextColumn::make('expected_profit_change_pence')->label('Expected profit')
                 ->formatStateUsing(fn ($state) => $state === null ? '—' : ($state < 0 ? '−' : '+').'£'.number_format(abs($state) / 100, 2)),
-            TextColumn::make('status')->badge()->color(fn (string $state) => match ($state) { 'pending' => 'warning', 'approved' => 'success', 'failed', 'rejected' => 'danger', default => 'gray' }),
+            TextColumn::make('status')->badge()->color(fn (string $state) => match ($state) {
+                'pending' => 'warning', 'approved' => 'success', 'failed', 'rejected' => 'danger', default => 'gray'
+            }),
             TextColumn::make('source')->label('From')->formatStateUsing(fn ($state) => $state === 'asked' ? 'Asked' : 'Scheduled check'),
         ])->filters([
             SelectFilter::make('status')->options(['pending' => 'Waiting for you', 'approved' => 'Approved', 'rejected' => 'Rejected', 'no_change' => 'No change needed', 'superseded' => 'Replaced', 'failed' => 'Failed']),
@@ -83,8 +86,12 @@ class PricingRecommendationResource extends Resource
             Action::make('reject')->label('Reject')->color('danger')->visible(fn (PricingRecommendation $record) => $record->status === 'pending')
                 ->schema([Textarea::make('note')->label('Why (optional)')->maxLength(500)])
                 ->action(function (PricingRecommendation $record, array $data) {
-                    app(PricingAssistant::class)->reject($record, auth()->user(), $data['note'] ?? null);
-                    Notification::make()->success()->title('Rejected')->send();
+                    try {
+                        app(PricingAssistant::class)->reject($record, auth()->user(), $data['note'] ?? null);
+                        Notification::make()->success()->title('Rejected')->send();
+                    } catch (\DomainException $e) {
+                        Notification::make()->danger()->title($e->getMessage())->send();
+                    }
                 }),
         ]);
     }

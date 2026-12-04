@@ -52,7 +52,7 @@ final class ProfitPlanner
         $target = function (int $margin) use ($i) {
             for ($t = 1; $t <= $i['maxTickets']; $t += max(1, intdiv($i['maxTickets'], 2000))) {
                 $r = self::at($i, $t);
-                if ($r['revenue'] > 0 && $r['profit'] * 100 >= $margin * $r['revenue']) {
+                if ($r['revenue'] > 0 && $margin * $r['revenue'] <= $r['profit'] * 100) {
                     return ['tickets' => $t, 'pct' => round($t * 100 / max(1, $i['maxTickets']), 1)];
                 }
             }
@@ -74,7 +74,7 @@ final class ProfitPlanner
             'expected' => ['pct' => min(100, $i['expectedSellPct'])] + self::at($i, $expectedSold = (int) floor($i['maxTickets'] * min(100, $i['expectedSellPct']) / 100)),
             'priceFor' => array_combine(
                 $margins = array_values(array_unique([20, 30, min(90, $i['targetMarginPct'])])),
-                array_map(fn ($mg) => self::priceFor($i, $expectedSold, fn ($r) => $r['revenue'] > 0 && $r['profit'] * 100 >= $mg * $r['revenue']), $margins)),
+                array_map(fn ($mg) => self::priceFor($i, $expectedSold, fn ($r) => $r['revenue'] > 0 && $mg * $r['revenue'] <= $r['profit'] * 100), $margins)),
             'forTargetMargin' => $target(min(90, $i['targetMarginPct'])),
             'forTargetProfit' => $i['targetProfit'] > 0 ? [
                 'tickets' => self::ticketsFor($i, fn ($r) => $r['profit'] >= $i['targetProfit']),

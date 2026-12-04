@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\User;
+use App\Support\Roles;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 
@@ -17,8 +18,8 @@ class MakeAdmin extends Command
     {
         $email = Str::lower(trim($this->argument('email')));
         $role = (string) $this->option('role');
-        if (! isset(\App\Support\Roles::ROLES[$role])) {
-            $this->error('Role must be one of: '.implode(', ', array_keys(\App\Support\Roles::ROLES)).'.');
+        if (! isset(Roles::ROLES[$role])) {
+            $this->error('Role must be one of: '.implode(', ', array_keys(Roles::ROLES)).'.');
 
             return self::FAILURE;
         }

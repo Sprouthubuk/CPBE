@@ -49,7 +49,7 @@ const community = [
         <h1 class="h1" style="margin:0">{lead}{tail && <span class="np" style="display:block">{tail}</span>}</h1>
         <p class="p" style="font-size:18px;line-height:1.5;max-width:520px;margin:0">{featured.subtitle ?? featured.description.split(/(?<=\.)\s/)[0].slice(0, 160)}{isDraw && featured.drawAt ? <> Drawn live on Facebook, {ukDateTime(featured.drawAt)}.</> : null}</p>
         <div style="max-width:520px">
-          <div class="eyebrow" style="margin-bottom:10px">{opensLater ? "Opens in" : isDraw ? "Throw starts in" : "Closes in"}</div>
+          <div class="eyebrow" style="margin-bottom:10px">{opensLater ? "Opens in" : isDraw ? "Draw starts in" : "Closes in"}</div>
           <Countdown until={opensLater ?? (isDraw ? featured.drawAt ?? featured.closesAt : featured.closesAt)} size="xl" />
         </div>
         <div class="stack g8" style="max-width:520px">

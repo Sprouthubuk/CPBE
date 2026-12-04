@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Models\AdminAction;
 use App\Models\WinnerMedia;
+use App\Support\Roles;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
@@ -28,7 +29,7 @@ class WinnerPhotos extends Page implements HasTable
 
     public static function canAccess(): bool
     {
-        return \App\Support\Roles::allows('competitions');
+        return Roles::allows('competitions');
     }
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedPhoto;

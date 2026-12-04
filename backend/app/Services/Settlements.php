@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Order;
 use App\Models\SettlementLine;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
@@ -51,7 +52,7 @@ class Settlements
             $settled = null;
             if ($date !== null && ($d = trim((string) ($r[$date] ?? ''))) !== '') {
                 try {
-                    $settled = \Illuminate\Support\Carbon::parse(str_replace('/', '-', $d))->toDateString();
+                    $settled = Carbon::parse(str_replace('/', '-', $d))->toDateString();
                 } catch (\Throwable) {
                     $settled = null;
                 }
@@ -66,7 +67,7 @@ class Settlements
     }
 
     /** Paid card orders in the period with no settlement line yet. */
-    public function unsettled(\Illuminate\Support\Carbon $from, \Illuminate\Support\Carbon $to)
+    public function unsettled(Carbon $from, Carbon $to)
     {
         return Order::query()->where('status', 'paid')->where('card_pence', '>', 0)->whereBetween('paid_at', [$from, $to])
             ->whereNotIn('id', SettlementLine::query()->whereNotNull('order_id')->select('order_id'))->orderBy('paid_at')->limit(200)->get();

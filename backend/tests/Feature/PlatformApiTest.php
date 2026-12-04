@@ -4,12 +4,17 @@ namespace Tests\Feature;
 
 use App\Filament\Resources\Integrations\Pages\ListApiTokens;
 use App\Filament\Resources\Integrations\Pages\ListWebhookEndpoints;
+use App\Models\AdminAction;
+use App\Models\AlertRule;
 use App\Models\ApiToken;
 use App\Models\Order;
+use App\Models\Setting;
 use App\Models\User;
 use App\Models\WebhookDelivery;
 use App\Models\WebhookEndpoint;
+use App\Services\Alerts;
 use App\Services\Postal;
+use App\Services\Reports;
 use App\Services\Webhooks;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Facades\Filament;
@@ -25,12 +30,12 @@ class PlatformApiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        \App\Models\Setting::put('feature_platform_api', '1');
+        Setting::put('feature_platform_api', '1');
     }
 
     public function test_the_api_and_webhooks_are_an_optional_extra_switched_off_until_bought(): void
     {
-        \App\Models\Setting::put('feature_platform_api', '0');
+        Setting::put('feature_platform_api', '0');
         $plain = $this->token();
         $this->withToken($plain)->getJson('/api/v1/orders')->assertNotFound()->assertJsonPath('code', 'api_off');
         WebhookEndpoint::query()->create(['name' => 'CRM', 'url' => 'https://crm.example.com/hook', 'events' => ['player.registered']]);
@@ -88,6 +93,14 @@ class PlatformApiTest extends TestCase
 
         ApiToken::query()->sole()->forceFill(['revoked_at' => now()])->save();
         $this->withToken($plain)->getJson('/api/v1/orders')->assertUnauthorized();
+    }
+
+    public function test_guessing_tokens_is_rate_limited(): void
+    {
+        for ($i = 0; $i < 120; $i++) {
+            $this->getJson('/api/v1/competitions', ['Authorization' => 'Bearer wrong-'.$i])->assertStatus(401);
+        }
+        $this->getJson('/api/v1/competitions', ['Authorization' => 'Bearer wrong-again'])->assertStatus(429);
     }
 
     public function test_events_are_queued_for_subscribed_endpoints_and_sent_signed_with_retries(): void
@@ -153,17 +166,17 @@ class PlatformApiTest extends TestCase
         $this->assertSame([hash('sha256', $plain), 'Xero'], [$t->token_hash, $t->name]);
         Livewire::test(ListApiTokens::class)->callTableAction('revoke', $t);
         $this->assertNotNull($t->refresh()->revoked_at);
-        $this->assertSame(2, \App\Models\AdminAction::query()->whereIn('action', ['api_token.created', 'api_token.revoked'])->count());
+        $this->assertSame(2, AdminAction::query()->whereIn('action', ['api_token.created', 'api_token.revoked'])->count());
         Livewire::test(ListWebhookEndpoints::class)->assertOk();
     }
 
     public function test_fraud_alerts_spot_shared_devices_shared_cards_and_declines(): void
     {
         foreach (['shared_device' => 2, 'shared_card' => 1, 'failed_payments' => 2] as $kind => $t) {
-            \App\Models\AlertRule::query()->create(['kind' => $kind, 'threshold' => $t]);
+            AlertRule::query()->create(['kind' => $kind, 'threshold' => $t]);
         }
-        $alerts = app(\App\Services\Alerts::class);
-        $eval = fn (string $kind) => $alerts->evaluate(\App\Models\AlertRule::query()->where('kind', $kind)->sole());
+        $alerts = app(Alerts::class);
+        $eval = fn (string $kind) => $alerts->evaluate(AlertRule::query()->where('kind', $kind)->sole());
         foreach (range(1, 3) as $i) {
             $this->player(['signup_device_hash' => str_repeat('d', 64)]);
         }
@@ -192,7 +205,7 @@ class PlatformApiTest extends TestCase
         $this->assertStringContainsString('Sales (entries and memberships)', $csv);
         $journal = $this->get('/admin/reports/export/journal.csv?period=month')->assertOk()->streamedContent();
         $this->assertStringContainsString('Date,Reference,Description,Account,Debit,Credit', str_replace('"', '', $journal));
-        $rows = app(\App\Services\Reports::class)->journal(now()->startOfDay(), now());
+        $rows = app(Reports::class)->journal(now()->startOfDay(), now());
         $debits = array_sum(array_map(fn ($r) => (float) $r[4], array_slice($rows, 1)));
         $credits = array_sum(array_map(fn ($r) => (float) $r[5], array_slice($rows, 1)));
         $this->assertEqualsWithDelta($debits, $credits, 0.001, 'each journal balances');

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\CostEntry;
+use App\Models\User;
 use App\Services\Conversion;
 use App\Services\MarketingSync;
 use App\Services\Segments;
@@ -31,7 +32,7 @@ class ConversionTasks extends Command
                     $tags[$id][] = $s;
                 });
             }
-            foreach (\App\Models\User::query()->whereIn('id', array_keys($tags))->get() as $u) {
+            foreach (User::query()->whereIn('id', array_keys($tags))->get() as $u) {
                 $sync->contact($u, $tags[$u->id]);
             }
             $this->info('segments synced for '.count($tags).' players');

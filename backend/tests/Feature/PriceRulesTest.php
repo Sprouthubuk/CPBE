@@ -2,12 +2,19 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Resources\Competitions\Pages\EditCompetition;
 use App\Models\AdminAction;
 use App\Models\BundleTier;
 use App\Models\Competition;
 use App\Models\OrderLine;
+use App\Services\CompetitionState;
+use App\Services\Postal;
+use Filament\Auth\MultiFactor\App\AppAuthentication;
+use Filament\Facades\Filament;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 /** Amendment 5: automatic pricing and offers, applied the same on the page, in the basket and at checkout. */
@@ -26,7 +33,7 @@ class PriceRulesTest extends TestCase
 
     private function ticketsHeld($u, Competition $c): int
     {
-        return app(\App\Services\CompetitionState::class)->held($c->refresh(), $u->ownerRef());
+        return app(CompetitionState::class)->held($c->refresh(), $u->ownerRef());
     }
 
     public function test_an_early_bird_price_applies_until_its_time_then_the_published_price_returns(): void
@@ -122,7 +129,7 @@ class PriceRulesTest extends TestCase
         $this->getJson('/api/competitions/'.$c->slug)->assertJsonPath('maxTickets', 100)->assertJsonPath('ticketsLeft', 80);
         // A free postal entry is never held back.
         $admin = $this->admin();
-        $this->assertSame('entered', app(\App\Services\Postal::class)->log($c, $this->player()->email, now(), $admin)->status);
+        $this->assertSame('entered', app(Postal::class)->log($c, $this->player()->email, now(), $admin)->status);
         Carbon::setTestNow(now()->addDays(4));
         $this->buy($u, $c, 50)->assertSuccessful();
     }
@@ -148,14 +155,14 @@ class PriceRulesTest extends TestCase
 
     public function test_an_admin_adds_a_rule_on_the_competition_form(): void
     {
-        \Illuminate\Support\Facades\Storage::fake('public');
-        \Illuminate\Support\Facades\Storage::disk('public')->put('competitions/x.webp', 'img');
+        Storage::fake('public');
+        Storage::disk('public')->put('competitions/x.webp', 'img');
         $c = $this->draw(['image' => 'competitions/x.webp']);
         $a = $this->admin();
-        $a->saveAppAuthenticationSecret(app(\Filament\Auth\MultiFactor\App\AppAuthentication::class)->generateSecret());
+        $a->saveAppAuthenticationSecret(app(AppAuthentication::class)->generateSecret());
         $this->actingAs($a->refresh());
-        \Filament\Facades\Filament::setCurrentPanel('admin');
-        $form = \Livewire\Livewire::test(\App\Filament\Resources\Competitions\Pages\EditCompetition::class, ['record' => $c->id]);
+        Filament::setCurrentPanel('admin');
+        $form = Livewire::test(EditCompetition::class, ['record' => $c->id]);
         $form->set('data.priceRules', ['new' => ['name' => 'Nothing To Change', 'is_active' => true, 'trigger' => 'always']])->call('save')
             ->assertHasFormErrors();
         $form->set('data.priceRules', ['new' => ['name' => 'Weekend Deal', 'is_active' => true, 'trigger' => 'always', 'price_pence' => '0.80', 'bonus_buy' => 10, 'bonus_get' => 2]])

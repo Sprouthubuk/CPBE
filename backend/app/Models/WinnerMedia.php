@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 
 /** A winner's photo and draw video (SOW 2.9). Shown publicly only with the winner's consent. */
 class WinnerMedia extends Model
@@ -30,7 +31,7 @@ class WinnerMedia extends Model
     }
 
     /** @param  array<int>  $ids  @return \Illuminate\Support\Collection<int, self> */
-    public static function forWinners(array $ids): \Illuminate\Support\Collection
+    public static function forWinners(array $ids): Collection
     {
         return $ids ? self::query()->whereIn('verity_winner_id', $ids)->get()->keyBy('verity_winner_id') : collect();
     }

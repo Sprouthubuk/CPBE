@@ -2,10 +2,21 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Pages\PlayerProtection;
+use App\Models\HarmFlag;
 use App\Models\Order;
+use App\Models\Setting;
+use App\Models\User;
+use App\Services\CompetitionState;
+use App\Services\HarmSignals;
 use App\Services\Orders;
+use App\Services\PlayCheck;
+use App\Services\Postal;
+use Filament\Auth\MultiFactor\App\AppAuthentication;
+use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 /** Amendment 11: the government's Voluntary Code of Good Practice for Prize Draw Operators. */
@@ -64,6 +75,22 @@ class CodeComplianceTest extends TestCase
         $this->assertFalse($this->debitOnly($this->lastOrder()));
     }
 
+    public function test_two_checkouts_opened_together_cannot_take_credit_cards_past_250_a_month(): void
+    {
+        $c = $this->competition('draw', ['price_pence' => 1000, 'max_tickets' => 10000, 'max_per_person' => 10000]);
+        $u = $this->player();
+        $this->cardCheckout($u, $c, 15)->assertCreated(); // £150
+        $first = $this->lastOrder();
+        $this->cardCheckout($u, $c, 15)->assertCreated(); // £150, opened before the first was paid
+        $second = $this->lastOrder();
+        $this->assertTrue($first->credit_allowed && $second->credit_allowed);
+
+        $this->assertFalse($this->pay($first, 'credit')->needs_attention);
+        $second = $this->pay($second, 'credit');
+        $this->assertTrue($second->needs_attention, 'the second would make £300 on credit cards this month');
+        $this->assertSame(15, app(CompetitionState::class)->held($c->refresh(), $u->ownerRef()), "only the first order's tickets");
+    }
+
     public function test_top_ups_and_memberships_are_debit_only(): void
     {
         $u = $this->player();
@@ -80,7 +107,7 @@ class CodeComplianceTest extends TestCase
         $this->assertSame('paid', $o->status);
         $this->assertTrue($o->needs_attention);
         $this->assertStringContainsString('credit card', $o->attention_reason);
-        $this->assertSame(0, app(\App\Services\CompetitionState::class)->held($c->refresh(), $u->ownerRef()));
+        $this->assertSame(0, app(CompetitionState::class)->held($c->refresh(), $u->ownerRef()));
 
         $this->actingAs($u)->postJson('/api/me/deposits', ['amountPence' => 1000, 'requestId' => (string) Str::uuid()])->assertSuccessful();
         $this->pay($this->lastOrder(), 'credit');
@@ -98,7 +125,7 @@ class CodeComplianceTest extends TestCase
         $this->getJson('/api/me')->assertJsonPath('limitsPrompt', true);
         $buy()->assertStatus(409)->assertJsonPath('code', 'limits_prompt');
         $this->postJson('/api/me/deposits', ['amountPence' => 1000])->assertStatus(409)->assertJsonPath('code', 'limits_prompt');
-        $this->assertSame('entered', app(\App\Services\Postal::class)->log($c, $u->email, now(), $this->admin())->status);
+        $this->assertSame('entered', app(Postal::class)->log($c, $u->email, now(), $this->admin())->status);
 
         $this->actingAs($u)->postJson('/api/me/limits/skip')->assertOk();
         $this->getJson('/api/me')->assertJsonPath('limitsPrompt', false);
@@ -115,7 +142,7 @@ class CodeComplianceTest extends TestCase
     {
         $this->postJson('/api/auth/register', ['firstName' => 'Ana', 'lastName' => 'Lima', 'email' => 'ana@example.com', 'password' => 'a-long-password',
             'dateOfBirth' => '1990-01-01', 'monthlyLimitPence' => 3000])->assertSuccessful();
-        $u = \App\Models\User::query()->where('email', 'ana@example.com')->firstOrFail();
+        $u = User::query()->where('email', 'ana@example.com')->firstOrFail();
         $this->assertSame(3000, (int) $u->limits->monthly_deposit_pence);
         $this->assertNotNull($u->limits_prompted_at);
         $this->postJson('/api/auth/register', ['firstName' => 'B', 'lastName' => 'C', 'email' => 'b@example.com', 'password' => 'a-long-password',
@@ -124,7 +151,7 @@ class CodeComplianceTest extends TestCase
 
     public function test_instant_wins_are_never_the_majority_of_competitions_running(): void
     {
-        \App\Models\Setting::put('code_instant_majority_guard', '1');
+        Setting::put('code_instant_majority_guard', '1');
         try {
             $this->competition('instant');
             $this->fail('Published an instant win with nothing else running');
@@ -143,28 +170,28 @@ class CodeComplianceTest extends TestCase
         $u = $this->player();
         $this->actingAs($u)->postJson('/api/me/limits', ['dailyDepositPence' => 500])->assertOk();
         $this->cardCheckout($u, $c, 10)->assertStatus(403);
-        $this->assertSame(['limit_reached'], \App\Models\HarmFlag::query()->pluck('indicator')->all());
+        $this->assertSame(['limit_reached'], HarmFlag::query()->pluck('indicator')->all());
         $this->cardCheckout($u, $c, 10)->assertStatus(403); // once a day
-        $this->assertSame(1, \App\Models\HarmFlag::query()->count());
+        $this->assertSame(1, HarmFlag::query()->count());
         $this->postJson('/api/me/limits', ['dailyDepositPence' => 5000])->assertOk(); // a raise waits, and is flagged
-        $this->assertSame(1, \App\Models\HarmFlag::query()->where('indicator', 'limit_raised')->count());
+        $this->assertSame(1, HarmFlag::query()->where('indicator', 'limit_raised')->count());
 
-        \App\Models\Setting::put('harm_spend_30d_pence', '1000');
+        Setting::put('harm_spend_30d_pence', '1000');
         $big = $this->player();
         $this->cardCheckout($big, $c, 15)->assertCreated();
         $this->pay($this->lastOrder(), 'debit');
-        $this->assertSame(1, app(\App\Services\HarmSignals::class)->scan());
-        $this->assertSame(0, app(\App\Services\HarmSignals::class)->scan());
+        $this->assertSame(1, app(HarmSignals::class)->scan());
+        $this->assertSame(0, app(HarmSignals::class)->scan());
 
-        $flag = \App\Models\HarmFlag::query()->where('indicator', 'spend_30d')->firstOrFail();
-        $a = \App\Models\User::factory()->admin()->create();
-        $a->saveAppAuthenticationSecret(app(\Filament\Auth\MultiFactor\App\AppAuthentication::class)->generateSecret());
+        $flag = HarmFlag::query()->where('indicator', 'spend_30d')->firstOrFail();
+        $a = User::factory()->admin()->create();
+        $a->saveAppAuthenticationSecret(app(AppAuthentication::class)->generateSecret());
         $this->actingAs($a->refresh());
-        \Filament\Facades\Filament::setCurrentPanel('admin');
-        \Livewire\Livewire::test(\App\Filament\Pages\PlayerProtection::class)->callTableAction('review', $flag, ['step' => 'hold', 'note' => 'Spoke to them, agreed a pause'])
+        Filament::setCurrentPanel('admin');
+        Livewire::test(PlayerProtection::class)->callTableAction('review', $flag, ['step' => 'hold', 'note' => 'Spoke to them, agreed a pause'])
             ->assertHasNoTableActionErrors();
         $this->assertNotNull($big->refresh()->on_hold_at);
         $this->assertStringStartsWith('Put on hold', $flag->refresh()->outcome);
-        $this->assertSame('on_hold', app(\App\Services\PlayCheck::class)->block($big));
+        $this->assertSame('on_hold', app(PlayCheck::class)->block($big));
     }
 }

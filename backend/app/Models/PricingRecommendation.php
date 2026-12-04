@@ -45,4 +45,3 @@ class PricingRecommendation extends Model
         };
     }
 }
-

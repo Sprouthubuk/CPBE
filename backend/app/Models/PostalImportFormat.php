@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Services\Postal;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 /**
  * SOW 2.7: how one postal entry provider lays out its file: which column holds the reference (or email), when the
@@ -62,19 +64,19 @@ class PostalImportFormat extends Model
     }
 
     /** The arrival time in UK time, using this provider's date format when it has one. */
-    public function time(string $s): ?\Illuminate\Support\Carbon
+    public function time(string $s): ?Carbon
     {
         if ($this->date_format) {
             $fmt = $this->received_time_column && str_contains($s, ' ') && ! str_contains($this->date_format, 'H') ? $this->date_format.' H:i' : $this->date_format;
             $d = \DateTime::createFromFormat('!'.$fmt, trim($s), new \DateTimeZone('Europe/London'));
             $e = \DateTime::getLastErrors();
             if ($d && (! $e || ($e['warning_count'] === 0 && $e['error_count'] === 0))) {
-                return \Illuminate\Support\Carbon::instance($d)->utc();
+                return Carbon::instance($d)->utc();
             }
 
             return null;
         }
 
-        return \App\Services\Postal::ukTime($s);
+        return Postal::ukTime($s);
     }
 }

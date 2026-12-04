@@ -8,5 +8,4 @@ use Filament\Resources\Pages\CreateRecord;
 class CreateLoyaltyProgramme extends CreateRecord
 {
     protected static string $resource = LoyaltyProgrammeResource::class;
-
 }

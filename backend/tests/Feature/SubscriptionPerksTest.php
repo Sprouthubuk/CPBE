@@ -6,6 +6,7 @@ use App\Models\Membership;
 use App\Models\MembershipTier;
 use App\Models\OrderLine;
 use App\Models\User;
+use App\Services\Postal;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -51,7 +52,7 @@ class SubscriptionPerksTest extends TestCase
         $outsider = $this->player();
         $this->buy($outsider, $c, 2)->assertStatus(422);
         $this->buy($this->member($gold), $c, 2)->assertSuccessful();
-        $this->assertSame('entered', app(\App\Services\Postal::class)->log($c, $outsider->email, now(), $this->admin())->status);
+        $this->assertSame('entered', app(Postal::class)->log($c, $outsider->email, now(), $this->admin())->status);
         $this->assertContains('Members-only competitions', $gold->perkList());
     }
 }

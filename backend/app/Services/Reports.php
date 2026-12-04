@@ -3,22 +3,29 @@
 namespace App\Services;
 
 use App\Models\Competition;
+use App\Models\ContactMessage;
 use App\Models\CostEntry;
 use App\Models\Dispute;
+use App\Models\HarmFlag;
+use App\Models\IdCheck;
 use App\Models\LedgerEntry;
 use App\Models\LoyaltyEntry;
 use App\Models\Membership;
 use App\Models\Order;
 use App\Models\OrderLine;
 use App\Models\PostalEntry;
+use App\Models\PricingRecommendation;
 use App\Models\PrizeClaim;
 use App\Models\Referral;
 use App\Models\ReferralReward;
 use App\Models\Setting;
 use App\Models\SettlementLine;
 use App\Models\User;
+use App\Models\Withdrawal;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Sprouthub\Verity\Models\InstantPrize;
 use Sprouthub\Verity\Models\Winner;
 
@@ -201,7 +208,7 @@ class Reports
                 'Wallet top-ups' => (int) (clone $o)->where('order_type', 'deposit')->sum('total_pence'),
                 'Refunds' => (int) Order::query()->where('status', 'refunded')->whereBetween('updated_at', [$w['start'], $w['end']])->sum('card_pence'),
                 'Payment fees (estimated)' => self::cardFee($card, $payments),
-                'Withdrawals paid' => (int) \App\Models\Withdrawal::query()->where('status', 'paid')->whereBetween('decided_at', [$w['start'], $w['end']])->sum('amount_pence'),
+                'Withdrawals paid' => (int) Withdrawal::query()->where('status', 'paid')->whereBetween('decided_at', [$w['start'], $w['end']])->sum('amount_pence'),
                 'Wallet cash at end of day' => (int) ($running['deposit'] ?? 0),
                 'Wallet winnings at end of day' => (int) ($running['winnings'] ?? 0),
                 'Site credit at end of day' => (int) ($running['bonus'] ?? 0),
@@ -527,9 +534,9 @@ class Reports
             'busyIps' => Order::query()->whereNotNull('ip')->where('created_at', '>=', now()->subHour())->selectRaw('ip, COUNT(*) n')->groupBy('ip')
                 ->having('n', '>', 20)->pluck('n', 'ip')->all(),
             // Amendment 3: complaints, system errors and urgent tasks.
-            'complaints' => \App\Models\ContactMessage::query()->whereNull('handled_at')->where('topic', 'like', '%omplain%')->count(),
-            'unansweredMessages' => \App\Models\ContactMessage::query()->whereNull('handled_at')->count(),
-            'systemErrors' => (\Illuminate\Support\Facades\Schema::hasTable('failed_jobs') ? (int) \Illuminate\Support\Facades\DB::table('failed_jobs')->where('failed_at', '>=', now()->subDay())->count() : 0)
+            'complaints' => ContactMessage::query()->whereNull('handled_at')->where('topic', 'like', '%omplain%')->count(),
+            'unansweredMessages' => ContactMessage::query()->whereNull('handled_at')->count(),
+            'systemErrors' => (Schema::hasTable('failed_jobs') ? (int) DB::table('failed_jobs')->where('failed_at', '>=', now()->subDay())->count() : 0)
                 + Order::query()->where('needs_attention', true)->where('updated_at', '>=', now()->subDay())->count(),
             'urgent' => $this->urgent(),
         ];
@@ -544,13 +551,13 @@ class Reports
     {
         $rows = [
             ['Orders needing attention', Order::query()->where('needs_attention', true)->where('status', 'paid')->count(), '/admin/orders'],
-            ['Player protection flags', \App\Models\HarmFlag::query()->whereNull('reviewed_at')->count(), '/admin/player-protection'],
-            ['ID checks waiting', \App\Models\IdCheck::query()->where('status', 'pending')->count(), '/admin/id-checks'],
+            ['Player protection flags', HarmFlag::query()->whereNull('reviewed_at')->count(), '/admin/player-protection'],
+            ['ID checks waiting', IdCheck::query()->where('status', 'pending')->count(), '/admin/id-checks'],
             ['Prizes to send', PrizeClaim::query()->where('status', 'open')->count(), '/admin/prize-claims'],
             ['Disputes due within 3 days', Dispute::query()->whereIn('status', ['open', 'evidence_sent'])->whereNotNull('respond_by')->where('respond_by', '<=', now()->addDays(3))->count(), '/admin/disputes'],
-            ['Pricing suggestions to review', \App\Models\PricingRecommendation::query()->where('status', 'pending')->count(), '/admin/pricing-assistant'],
-            ['Withdrawals to pay', \App\Models\Withdrawal::query()->where('status', 'requested')->count(), '/admin/withdrawals'],
-            ['Unanswered messages', \App\Models\ContactMessage::query()->whereNull('handled_at')->count(), '/admin/contact-messages'],
+            ['Pricing suggestions to review', PricingRecommendation::query()->where('status', 'pending')->count(), '/admin/pricing-assistant'],
+            ['Withdrawals to pay', Withdrawal::query()->where('status', 'requested')->count(), '/admin/withdrawals'],
+            ['Unanswered messages', ContactMessage::query()->whereNull('handled_at')->count(), '/admin/contact-messages'],
         ];
 
         return array_values(array_map(fn ($r) => ['label' => $r[0], 'count' => $r[1], 'url' => $r[2]], array_filter($rows, fn ($r) => $r[1] > 0)));

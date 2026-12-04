@@ -8,6 +8,7 @@ use App\Models\PostalReference;
 use App\Services\Postal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 /** Amendment 7: postal entry references for players, and the postal entry provider's submissions. */
 class PostalController extends Controller
@@ -40,7 +41,7 @@ class PostalController extends Controller
         ]);
         $results = [];
         foreach ($d['entries'] as $e) {
-            $res = $postal->logReference($e['reference'], \Illuminate\Support\Carbon::parse($e['receivedAt'])->utc(), null, 'provider:'.$e['id']);
+            $res = $postal->logReference($e['reference'], Carbon::parse($e['receivedAt'])->utc(), null, 'provider:'.$e['id']);
             $results[] = ['id' => $e['id'], 'status' => $res['status'], 'reason' => $res['reason'], 'duplicate' => $res['duplicate'] ?? false];
         }
 

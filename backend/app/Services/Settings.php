@@ -32,7 +32,6 @@ final class Settings
         return max(self::minDeposit(), Setting::int('max_top_up_pence'));
     }
 
-
     public static function bonusExpiryDays(): int
     {
         return max(1, Setting::int('bonus_expiry_days'));

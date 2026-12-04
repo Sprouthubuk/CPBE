@@ -27,7 +27,7 @@ class Referral extends Model
         return $this->belongsTo(ReferralScheme::class, 'referral_scheme_id');
     }
 
-    public function rewards(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function rewards(): HasMany
     {
         return $this->hasMany(ReferralReward::class);
     }

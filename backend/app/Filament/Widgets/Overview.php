@@ -10,6 +10,7 @@ use App\Models\PrizeClaim;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\Withdrawal;
+use App\Support\Roles;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -19,7 +20,7 @@ class Overview extends StatsOverviewWidget
     /** Admin roles (App\Support\Roles): the reports area. */
     public static function canView(): bool
     {
-        return \App\Support\Roles::allows('reports');
+        return Roles::allows('reports');
     }
 
     protected static ?int $sort = 1;

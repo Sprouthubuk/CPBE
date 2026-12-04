@@ -63,7 +63,7 @@ export default function BasketView({ signedIn, vaultCase = false }: { signedIn: 
   return (
     <div className="split">
       <div className="stack g12">
-        {!priced && lines.map((l, i) => <div key={i} className="card card-p empty"><span className="spin" /></div>)}
+        {!priced && lines.map((_l, i) => <div key={i} className="card card-p empty"><span className="spin" /></div>)}
         {priced?.lines.map((pl) => (
           <div key={`${pl.competitionId}:${pl.bundleId ?? "s"}`} className="card card-p stack g12 cp-card" data-testid="basket-line">
             <div className="row g12" style={{ alignItems: "flex-start" }}>

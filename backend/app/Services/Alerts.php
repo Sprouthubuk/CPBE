@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Models\AlertRule;
+use App\Models\Competition;
 use App\Models\CostEntry;
 use App\Models\Order;
+use App\Models\User;
 use App\Notifications\AdminAlert;
 
 /** Configurable alerts (SOW 2.14). Checked hourly; each rule emails the admins at most once a day. */
@@ -42,7 +44,7 @@ class Alerts
             'break_even_risk' => $this->reports->competitions()->filter(fn ($c) => $c['atRisk'] && $c['closesAt']->isFuture() && now()->diffInHours($c['closesAt']) <= $t)
                 ->map(fn ($c) => "{$c['title']}: forecast {$c['forecastSold']} tickets, break-even is {$c['breakEvenTickets']}.")->values()->all(),
             'underperforming' => $this->reports->competitions()->filter(function ($c) use ($t) {
-                $comp = \App\Models\Competition::query()->find($c['id']);
+                $comp = Competition::query()->find($c['id']);
                 $start = $comp?->opens_at ?? $comp?->published_at;
                 if (! $start || ! $c['closesAt']->isFuture()) {
                     return false;
@@ -63,16 +65,16 @@ class Alerts
                     ->whereBetween('paid_at', [now('Europe/London')->startOfDay()->subWeek()->utc(), now()->subWeek()])->sum('total_pence');
 
                 return $lastWeek > 0 && ($lastWeek - $today) * 100 > $t * $lastWeek
-                    ? ['Sales so far today are '.round(($lastWeek - $today) * 100 / $lastWeek)."% down on the same time last week."] : [];
+                    ? ['Sales so far today are '.round(($lastWeek - $today) * 100 / $lastWeek).'% down on the same time last week.'] : [];
             })(),
             'failed_payments' => ($n = Order::query()->where('status', 'failed')->where('updated_at', '>=', now()->subHour())->count()) > $t
                 ? ["{$n} card payments were declined in the last hour (alert above {$t})."] : [],
-            'shared_device' => collect(\App\Models\User::query()->whereNotNull('signup_device_hash')->where('created_at', '>=', now()->subDays(7))
+            'shared_device' => collect(User::query()->whereNotNull('signup_device_hash')->where('created_at', '>=', now()->subDays(7))
                 ->selectRaw('signup_device_hash, COUNT(*) n')->groupBy('signup_device_hash')->having('n', '>', $t)->pluck('n', 'signup_device_hash'))
                 ->map(fn ($n, $h) => "{$n} accounts joined from one device (".substr((string) $h, 0, 8).'…) in the last 7 days.')->values()->all(),
             'shared_card' => collect(Order::query()->whereNotNull('card_hash')->where('status', 'paid')->where('paid_at', '>=', now()->subDays(30))
                 ->selectRaw('card_hash, COUNT(DISTINCT user_id) n')->groupBy('card_hash')->having('n', '>', $t)->pluck('n', 'card_hash'))
-                ->map(fn ($n, $h) => "One card (".substr((string) $h, 0, 8)."…) paid for {$n} accounts in the last 30 days.")->values()->all(),
+                ->map(fn ($n, $h) => 'One card ('.substr((string) $h, 0, 8)."…) paid for {$n} accounts in the last 30 days.")->values()->all(),
             default => [],
         };
     }

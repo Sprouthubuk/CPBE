@@ -6,6 +6,7 @@ use App\Filament\Resources\PostalImportFormats\Pages\CreatePostalImportFormat;
 use App\Filament\Resources\PostalImportFormats\Pages\EditPostalImportFormat;
 use App\Filament\Resources\PostalImportFormats\Pages\ListPostalImportFormats;
 use App\Models\PostalImportFormat;
+use App\Support\Roles;
 use BackedEnum;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
@@ -33,7 +34,7 @@ class PostalImportFormatResource extends Resource
 
     public static function canAccess(): bool
     {
-        return \App\Support\Roles::allows('postal');
+        return Roles::allows('postal');
     }
 
     public static function form(Schema $schema): Schema

@@ -5,8 +5,10 @@ namespace App\Filament\Resources\Integrations;
 use App\Filament\Resources\Integrations\Pages\CreateWebhookEndpoint;
 use App\Filament\Resources\Integrations\Pages\EditWebhookEndpoint;
 use App\Filament\Resources\Integrations\Pages\ListWebhookEndpoints;
+use App\Models\Setting;
 use App\Models\WebhookEndpoint;
 use App\Services\Webhooks;
+use App\Support\Roles;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -38,7 +40,7 @@ class WebhookEndpointResource extends Resource
 
     public static function canAccess(): bool
     {
-        return \App\Support\Roles::allows('settings') && \App\Models\Setting::bool('feature_platform_api');
+        return Roles::allows('settings') && Setting::bool('feature_platform_api');
     }
 
     public static function form(Schema $schema): Schema

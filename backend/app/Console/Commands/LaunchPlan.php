@@ -4,8 +4,11 @@ namespace App\Console\Commands;
 
 use App\Models\Competition;
 use App\Models\Setting;
+use App\Services\Postal;
 use App\Services\ProfitPlanner;
 use App\Support\Csv;
+use App\Support\GameIds;
+use App\Support\PrizeTable;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -38,8 +41,8 @@ class LaunchPlan extends Command
         $problems = [];
         $made = $skipped = 0;
         $pounds = fn ($v) => $v === '' || $v === null ? null : (int) round(((float) str_replace(['£', ','], '', (string) $v)) * 100);
-        $time = fn ($v) => \App\Services\Postal::ukTime((string) $v);
-        $start = $this->option('start') ? \App\Services\Postal::ukTime((string) $this->option('start')) : null;
+        $time = fn ($v) => Postal::ukTime((string) $v);
+        $start = $this->option('start') ? Postal::ukTime((string) $this->option('start')) : null;
         if ($this->option('start') && ! $start) {
             $this->error('--start must be a date, e.g. 2027-01-11.');
 
@@ -60,6 +63,7 @@ class LaunchPlan extends Command
         };
 
         $create = function (bool $write) use ($rows, $pounds, $time, $onDay, $start, $dir, &$problems, &$made, &$skipped) {
+            $slugs = [];
             foreach ($rows as $i => $r) {
                 $line = $i + 2;
                 $title = trim($r['title'] ?? '');
@@ -77,33 +81,38 @@ class LaunchPlan extends Command
                 if (($file = trim($r['prize_table'] ?? '')) !== '') {
                     $full = str_starts_with($file, '/') ? $file : $dir.'/'.$file;
                     try {
-                        $prizes = is_file($full) ? \App\Support\PrizeTable::parse((string) file_get_contents($full)) : null;
+                        $prizes = is_file($full) ? PrizeTable::parse((string) file_get_contents($full)) : null;
                         $prizeProblem = $prizes === null ? "prize table {$file} not found" : null;
                     } catch (\InvalidArgumentException $e) {
                         $prizeProblem = "prize table {$file}: ".$e->getMessage();
                     }
                 }
                 $price = $pounds($r['price'] ?? '');
+                $slug = Str::slug(str_replace(['£', '&'], ['', 'and'], $title));
+                $sameAs = $slug !== '' ? ($slugs[$slug] ?? null) : null;
+                $slugs[$slug] ??= $line;
                 $max = (int) ($r['max_tickets'] ?? 0);
                 $game = trim($r['game'] ?? '') ?: null;
                 $why = array_filter([
                     $title === '' ? 'no title' : null,
+                    $title !== '' && $slug === '' ? 'the title needs letters or numbers' : null,
+                    $sameAs ? "same address as row {$sameAs}" : null,
                     ! in_array($type, ['draw', 'instant'], true) ? 'type must be draw or instant' : null,
                     ! $closes ? ($byDay ? 'closes_day needs --start (and a number from 1)' : 'closes_at is not a date') : null,
                     $prizeProblem,
                     $prizes !== null && $type !== 'instant' ? 'a prize table is for instant wins only' : null,
                     ! $byDay && trim($r['opens_at'] ?? '') !== '' && ! $opens ? 'opens_at is not a date' : null,
+                    $closes && $closes->isPast() ? 'closes in the past' : null,
                     $closes && $opens && $opens->gte($closes) ? 'opens after it closes' : null,
                     ! $price || $price < 1 ? 'no price' : null,
                     $max < 1 ? 'no max_tickets' : null,
-                    $type === 'instant' && ! in_array($game, \App\Support\GameIds::games(), true) ? 'instant wins need a game: '.implode(', ', \App\Support\GameIds::games()) : null,
+                    $type === 'instant' && ! in_array($game, GameIds::games(), true) ? 'instant wins need a game: '.implode(', ', GameIds::games()) : null,
                 ]);
                 if ($why) {
                     $problems[] = "Row {$line} ({$title}): ".implode('; ', $why);
 
                     continue;
                 }
-                $slug = Str::slug(str_replace(['£', '&'], ['', 'and'], $title));
                 if (Competition::query()->where('slug', $slug)->exists()) {
                     $skipped++;
                     $write && $this->line("Row {$line}: \"{$title}\" is already there, left as it is.");
@@ -133,7 +142,7 @@ class LaunchPlan extends Command
                         'expectedRevenue' => $model['expected']['revenue'], 'expectedProfit' => $model['expected']['profit'], 'savedAt' => now()->toIso8601ZuluString(), 'savedBy' => null],
                 ]);
                 if ($prizes) {
-                    \App\Support\PrizeTable::replace($c, $prizes);
+                    PrizeTable::replace($c, $prizes);
                 }
                 $this->line(sprintf('Row %d: draft "%s" (%s, %s, closes %s), expected profit at %d%%: £%s', $line, $c->title, $type, '£'.number_format($price / 100, 2),
                     $closes->timezone('Europe/London')->format('D j M H:i'), $model['expected']['pct'], number_format($model['expected']['profit'] / 100, 2)));

@@ -2,22 +2,28 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\RefusedException;
 use App\Filament\Pages\LiveDraw;
+use App\Filament\Pages\PostalEntries;
 use App\Filament\Pages\WinnerPhotos;
 use App\Filament\Resources\Competitions\Pages\EditCompetition;
 use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Models\AdminAction;
 use App\Models\Competition;
+use App\Models\ContactMessage;
 use App\Models\PostalEntry;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\WinnerMedia;
 use App\Services\Postal;
+use App\Support\PersonalData;
 use App\Support\PrizeTable;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Facades\Filament;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Sprouthub\Verity\Facades\Verity;
@@ -64,15 +70,15 @@ class SowGapsTest extends TestCase
         $this->assertSame('Added twice', $a->reason);
         $this->assertSame(300, $a->detail['pence']);
 
-        $this->expectException(\App\Exceptions\RefusedException::class);
+        $this->expectException(RefusedException::class);
         $this->wallet()->adminDebit($u->id, 'deposit', 1, 'Nothing there', 'admin-debit:x');
     }
 
     public function test_the_limit_per_player_is_optional_and_never_above_the_tickets(): void
     {
         $this->signIn();
-        \Illuminate\Support\Facades\Storage::fake('public');
-        \Illuminate\Support\Facades\Storage::disk('public')->put('competitions/x.webp', 'img');
+        Storage::fake('public');
+        Storage::disk('public')->put('competitions/x.webp', 'img');
         $c = $this->competition('draw', ['max_tickets' => 500, 'max_per_person' => 500, 'image' => 'competitions/x.webp'], publish: false);
         Livewire::test(EditCompetition::class, ['record' => $c->id])->assertFormSet(['max_per_player' => null])
             ->fillForm(['max_per_player' => 20])->call('save')->assertHasNoFormErrors();
@@ -214,31 +220,31 @@ class SowGapsTest extends TestCase
 
     public function test_the_admin_pages_take_the_csv_files_and_delete_them_afterwards(): void
     {
-        \Illuminate\Support\Facades\Storage::fake('local');
-        \Illuminate\Support\Facades\Storage::fake('public');
-        \Illuminate\Support\Facades\Storage::disk('public')->put('competitions/x.webp', 'img');
+        Storage::fake('local');
+        Storage::fake('public');
+        Storage::disk('public')->put('competitions/x.webp', 'img');
         $this->signIn();
         $c = $this->competition('draw');
         $this->player(['email' => 'post@example.com']);
-        $file = \Illuminate\Http\UploadedFile::fake()->createWithContent('envelopes.csv', "email,received_at\npost@example.com,".now('Europe/London')->subHour()->format('d/m/Y H:i')."\n");
-        Livewire::test(\App\Filament\Pages\PostalEntries::class)->callAction('import', ['competition_id' => $c->id, 'file' => $file])
+        $file = UploadedFile::fake()->createWithContent('envelopes.csv', "email,received_at\npost@example.com,".now('Europe/London')->subHour()->format('d/m/Y H:i')."\n");
+        Livewire::test(PostalEntries::class)->callAction('import', ['competition_id' => $c->id, 'file' => $file])
             ->assertHasNoActionErrors()->assertNotified('1 entered, 0 refused');
         $this->assertSame('entered', PostalEntry::query()->value('status'));
-        $this->assertSame([], \Illuminate\Support\Facades\Storage::disk('local')->allFiles('imports'));
+        $this->assertSame([], Storage::disk('local')->allFiles('imports'));
 
         $draft = $this->competition('instant', ['image' => 'competitions/x.webp', 'max_tickets' => 100, 'max_per_person' => 100], publish: false);
-        $prizes = \Illuminate\Http\UploadedFile::fake()->createWithContent('prizes.csv', "name,value,type,quantity\n£10 Credit,10,site_credit,5\n");
+        $prizes = UploadedFile::fake()->createWithContent('prizes.csv', "name,value,type,quantity\n£10 Credit,10,site_credit,5\n");
         Livewire::test(EditCompetition::class, ['record' => $draft->id])->callAction('importPrizes', ['file' => $prizes])->assertNotified('1 prize imported');
         $this->assertSame([['£10 Credit', 1000, 5]], $draft->prizes()->get()->map(fn ($p) => [$p->name, $p->value_pence, $p->quantity])->all());
-        $this->assertSame([], \Illuminate\Support\Facades\Storage::disk('local')->allFiles('imports'));
+        $this->assertSame([], Storage::disk('local')->allFiles('imports'));
     }
 
     public function test_an_admin_exports_a_players_personal_data_for_a_subject_access_request(): void
     {
         $u = $this->player(['first_name' => 'Rosa', 'email' => 'rosa@example.com']);
         $this->topUp($u, 500);
-        \App\Models\ContactMessage::query()->create(['name' => 'Rosa', 'email' => 'rosa@example.com', 'topic' => 'other', 'message' => 'Hello']);
-        $data = \App\Support\PersonalData::export($u);
+        ContactMessage::query()->create(['name' => 'Rosa', 'email' => 'rosa@example.com', 'topic' => 'other', 'message' => 'Hello']);
+        $data = PersonalData::export($u);
         $this->assertSame('rosa@example.com', $data['account']['email']);
         $this->assertArrayNotHasKey('password', $data['account']);
         $this->assertArrayNotHasKey('remember_token', $data['account']);

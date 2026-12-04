@@ -5,7 +5,7 @@ import { afterAll, beforeAll, it, expect } from "vitest";
 // or without a label, images with no size/alt or broken, and pages without exactly one h1.
 // Writes what it found and page weights to $AUDIT_DIR (default /tmp/cp-audit).
 const OUT = process.env.AUDIT_DIR ?? "/tmp/cp-audit";
-import { chromium, type Page, type BrowserContext } from "playwright";
+import { chromium, type BrowserContext } from "playwright";
 import fs from "node:fs";
 import { startSite } from "../e2e/harness";
 
