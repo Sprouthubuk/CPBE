@@ -103,10 +103,23 @@ final class Postal
      *
      * @return array{entered: int, refused: int, rows: list<array{line: int, email: string, status: string, reason: ?string}>}
      */
-    public function importCsv(?Competition $c, string $csv, User $admin): array
+    public function importCsv(?Competition $c, string $csv, User $admin, ?\App\Models\PostalImportFormat $format = null): array
     {
-        $rows = \App\Support\Csv::rows($csv, 2000);
-        $byReference = $rows && array_key_exists('reference', $rows[0]);
+        // SOW 2.7: a provider's own layout is turned into the platform's columns first; without one the file uses ours.
+        $rows = \App\Support\Csv::rows($csv, 2000, $format?->delimiter ?? ',');
+        if ($format) {
+            $first = $rows[0] ?? [];
+            foreach (array_filter([$format->reference_column ?? $format->email_column, $format->received_column]) as $col) {
+                if ($rows && ! array_key_exists($col, $first)) {
+                    throw new \InvalidArgumentException("This file has no \"{$col}\" column. Check the file or the format \"{$format->name}\".");
+                }
+            }
+            $rows = array_map(fn ($r) => $format->map($r), $rows);
+            $time = fn (string $s) => $format->time($s);
+        } else {
+            $time = fn (string $s) => self::ukTime($s);
+        }
+        $byReference = $rows && ($format ? (bool) $format->reference_column : array_key_exists('reference', $rows[0]));
         if ($rows && ! $byReference && ! array_key_exists('email', $rows[0])) {
             throw new \InvalidArgumentException('The file needs a "reference" column (amendment 7) or an "email" column, and "received_at".');
         }
@@ -115,18 +128,29 @@ final class Postal
         }
         $out = ['entered' => 0, 'refused' => 0, 'rows' => []];
         foreach ($rows as $i => $r) {
-            if ($byReference) {
+            // A row with a reference goes by it; a provider format may fall back to the email on rows without one.
+            if ($byReference && ! (isset($r['email']) && ! isset($r['reference']))) {
                 // The reference decides the player and the competition; an optional "id" column is the provider's own id.
-                $at = self::ukTime($r['received_at'] ?? '');
+                $at = $time($r['received_at'] ?? '');
                 $res = $at ? $this->logReference($r['reference'] ?? '', $at, $admin, ($r['id'] ?? '') !== '' ? 'csv:'.$r['id'] : null, 'csv')
                     : ['status' => 'skipped', 'reason' => 'Missing received time.'];
+                if (! empty($res['duplicate'])) {
+                    // The same envelope (same provider id) again: already dealt with, nothing new is entered.
+                    $res = ['status' => 'duplicate', 'reason' => 'Already imported (same envelope id).'];
+                }
                 $out[$res['status'] === 'entered' ? 'entered' : 'refused']++;
                 $out['rows'][] = ['line' => $i + 2, 'email' => $r['reference'] ?? '', 'status' => $res['status'], 'reason' => $res['reason']];
 
                 continue;
             }
+            if (! $c) {
+                $out['refused']++;
+                $out['rows'][] = ['line' => $i + 2, 'email' => $r['email'] ?? '', 'status' => 'skipped', 'reason' => 'No reference, and no competition chosen for entries by email.'];
+
+                continue;
+            }
             $email = $r['email'] ?? '';
-            $at = self::ukTime($r['received_at'] ?? '');
+            $at = $time($r['received_at'] ?? '');
             if ($email === '' || ! $at || trim($r['received_at'] ?? '') === '') {
                 $out['refused']++;
                 $out['rows'][] = ['line' => $i + 2, 'email' => $email, 'status' => 'skipped', 'reason' => 'Missing email or received time.'];

@@ -36,6 +36,8 @@ class LaunchContentTest extends TestCase
         $this->assertStringContainsString('[Address TBC]', Page::query()->findOrFail('free-entry')->html);
         // SOW 2.17 / Terms 17.5: English is the official version; SOW 3.5: website terms of use and a responsible-play policy.
         $this->assertStringContainsString('English version of these terms', Page::query()->findOrFail('terms')->html);
+        // Meta's prize promotion review expects the terms to say the platform doesn't sponsor or run it.
+        $this->assertStringContainsString('not sponsored, endorsed or run by', Page::query()->findOrFail('terms')->html);
         $this->assertSame('Responsible Play Policy', Page::query()->findOrFail('player-protection')->title);
         $this->assertStringContainsString('official version', Page::query()->findOrFail('website-terms')->html);
     }

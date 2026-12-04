@@ -37,7 +37,7 @@ built but switched off until bought.
 | 2.5 | Awarded and remaining, public and in admin | Competition page, winning numbers, Business Reports | Built |
 | 2.6 | Wallet in account and header; credit from instant wins, loyalty, referrals, subscriptions, admin; spent at checkout; full history; admin add/remove with reason | `Wallet`, `/account/wallet`, Players actions | Built |
 | 2.7 | Free postal route on every competition, explained before purchase, same chance | `PostalBox`, `/free-entry`, top bar, cards, basket, checkout, footer | Built |
-| 2.7 | Unique reference to write on the entry; automatic matching from the provider's file, in the provider's format | `PostalReference`, `Postal::importCsv` (`reference,received_at[,id]`) | Built; Needs Liam (map the chosen provider's file) |
+| 2.7 | Unique reference to write on the entry; automatic matching from the provider's file, in the provider's format | `PostalReference`, `Postal::importCsv`; Admin → Postal File Formats saves any provider's layout (columns, separator, date format) with no code change | Built; set up the chosen provider's format once |
 | 2.7 | Admin intake page | Admin → Postal Entries | Built |
 | 2.7 | Postal entries count towards the maximum | Verity shares the ticket pool | Built |
 | — | A live connection to a provider's systems (SOW 4: out of scope) | `/api/webhooks/postal` exists but answers 404 unless `POSTAL_PROVIDER_TOKEN` is set | Out of scope: leave unset unless quoted |
@@ -74,17 +74,17 @@ built but switched off until bought.
 | SOW | Item | Status |
 |---|---|---|
 | 3.1 | Logo (3 concepts, 2 rounds), palette, type, guidelines, social images, files | Not code (design work) |
-| 3.2 | Launch strategy, 30-day calendar, first 30 days of competitions loaded | Not code; the Profit Planner and "Save as plan" support it |
-| 3.3 | Cashflows application, connection and testing | Built (`CashflowsGateway`); Needs Liam (application, live keys) |
+| 3.2 | Launch strategy, 30-day calendar, first 30 days of competitions loaded | Draft strategy (Docs: "Launch Strategy and First 30 Days"); `backend/resources/launch/` (22 competitions, instant prize tables), loaded as drafts by `platform:launch-plan --start=<date>` | Built; Needs the Client's approval of prizes and dates |
+| 3.3 | Cashflows application, connection and testing | Built (`CashflowsGateway`); draft business plan (Docs: "Business Plan for the Payment Provider Application"); Needs the company details, then the application |
 | 3.3 | Transactional email with sender and domain verification | Built; Needs Liam (service and DNS) |
 | 3.3 | Email marketing: players, consent, segments and purchase activity synced | Built (`MarketingSync`); Needs the Client's choice |
 | 3.3 | SMS marketing with consent and opt-out | Built; Needs the Client's provider |
-| 3.3 | Meta Pixel, Conversions API, ad spend; RMG application | Built; RMG application is not code |
+| 3.3 | Meta Pixel, Conversions API, ad spend; RMG application | Built; application pack drafted (Docs: "Meta Online Gambling and Games Authorisation Pack"); needs the company, the live site and a solicitor's letter |
 | 3.3 | Google Analytics, Tag Manager (Client's own access), Search Console, Ads conversions and spend | Built (`src/lib/google.ts`; spend via the Google Ads API) |
 | 3.3 | Language switcher, AI pricing assistant, postal entry file import | See 2.17, 2.19, 2.7 |
 | 3.3 / 4 | API with webhooks: **optional extra at £1,500** | Built (amendments work) but **off by default**: Settings → API & Webhooks (`feature_platform_api`) | Optional extra |
 | 3.3 | Other direct integrations (CRM, support, accounting tools) | Quoted under change control |
-| 3.4 | Training, admin guide, source, database export, deployment docs | `docs/admin-guide.md`, README; training is a call |
+| 3.4 | Training, admin guide, source, database export, deployment docs | `docs/admin-guide.md`; training plan (Docs: "Admin Training Session Plan"); `deploy/README.md` (setup, backups, restore, handover, moving host) |
 | 3.5 | Templates: competition T&Cs, free postal entry terms, website terms of use, privacy, cookie, responsible-play policy | `backend/resources/legal/` (terms, free-entry, website-terms, privacy, cookies, player-protection = Responsible Play Policy, complaints) | Drafts; Needs the Client's approval |
 | 3.6 | Introductions | Not code |
 

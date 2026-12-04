@@ -76,6 +76,38 @@ class PostalReferencesTest extends TestCase
         app(Postal::class)->importCsv(null, "email,received_at\na@b.c,21/11/2026", $admin);
     }
 
+    public function test_any_providers_file_layout_imports_once_its_format_is_saved(): void
+    {
+        $admin = $this->admin();
+        $c = $this->competition('draw');
+        $other = $this->competition('draw');
+        $u = $this->player(['email' => 'post@example.com']);
+        $code = PostalReference::pretty(PostalReference::for($u, $c)->code);
+        $f = \App\Models\PostalImportFormat::query()->create(['name' => 'Acme Mailroom', 'delimiter' => ';', 'reference_column' => 'Entry Ref',
+            'email_column' => 'E-mail', 'received_column' => 'Date In', 'received_time_column' => 'Time In', 'id_column' => 'Item No', 'date_format' => 'd.m.Y']);
+        $this->assertSame(['entry_ref', 'e_mail', 'date_in', 'time_in', 'item_no'], [$f->reference_column, $f->email_column, $f->received_column, $f->received_time_column, $f->id_column]);
+        $day = now('Europe/London')->subDay();
+        $csv = "Item No;Entry Ref;E-mail;Date In;Time In\n"
+            ."77;{$code};;{$day->format('d.m.Y')};09:15\n"
+            ."78;;post@example.com;{$day->format('d.m.Y')};09:16\n"
+            ."77;{$code};;{$day->format('d.m.Y')};09:15\n";
+        $r = app(Postal::class)->importCsv($other, $csv, $admin, $f);
+        $this->assertSame(2, $r['entered'], json_encode($r['rows']));
+        $byRef = PostalEntry::query()->where('source', 'csv')->whereNotNull('reference')->sole();
+        $this->assertSame([$c->id, '09:15'], [$byRef->competition_id, $byRef->received_at->timezone('Europe/London')->format('H:i')]);
+        $this->assertSame(1, PostalEntry::query()->where('competition_id', $other->id)->where('status', 'entered')->count(), 'the email row goes to the chosen competition');
+        $this->assertSame('duplicate', $r['rows'][2]['status'], 'the repeated envelope is not entered twice');
+
+        $this->expectException(\InvalidArgumentException::class);
+        app(Postal::class)->importCsv(null, "Ref;When\nX;01.01.2026\n", $admin, $f);
+    }
+
+    public function test_a_format_needs_a_reference_or_email_column(): void
+    {
+        $this->expectException(\DomainException::class);
+        \App\Models\PostalImportFormat::query()->create(['name' => 'Bad', 'delimiter' => ',', 'received_column' => 'date']);
+    }
+
     public function test_the_provider_route_is_off_until_a_token_is_set(): void
     {
         config(['services.postal.provider_token' => null]);

@@ -90,6 +90,9 @@ class PostalEntries extends Page implements HasTable
             Action::make('import')->label('Import envelopes (CSV)')->icon(Heroicon::OutlinedArrowUpTray)
                 ->modalDescription('One row per envelope. With the reference the entrant wrote: columns reference, received_at (and the provider\'s id, if it has one). Or by email for a chosen competition: email and received_at (UK time, e.g. 21/11/2026 14:30 or 2026-11-21 14:30). Each row is checked and entered exactly like one logged by hand.')
                 ->schema([
+                    Select::make('format_id')->label('File layout')->placeholder('Our standard columns')
+                        ->options(fn () => \App\Models\PostalImportFormat::query()->orderBy('name')->pluck('name', 'id'))
+                        ->helperText('Set up your postal entry provider\'s layout once in Postal File Formats.'),
                     Select::make('competition_id')->label('Competition (not needed when the file has references)')->searchable()
                         ->options(fn () => Competition::query()->published()->where('closes_at', '>', now()->subDays(14))->orderBy('closes_at')->pluck('title', 'id')),
                     \Filament\Forms\Components\FileUpload::make('file')->label('CSV file')->disk('local')->directory('imports')->visibility('private')
@@ -100,7 +103,8 @@ class PostalEntries extends Page implements HasTable
                     $path = is_array($data['file']) ? reset($data['file']) : $data['file'];
                     try {
                         $c = filled($data['competition_id'] ?? null) ? Competition::query()->findOrFail($data['competition_id']) : null;
-                        $r = $postal->importCsv($c, (string) $disk->get($path), auth()->user());
+                        $format = filled($data['format_id'] ?? null) ? \App\Models\PostalImportFormat::query()->findOrFail($data['format_id']) : null;
+                        $r = $postal->importCsv($c, (string) $disk->get($path), auth()->user(), $format);
                         \App\Models\AdminAction::record(auth()->user(), 'postal.import', (string) $c?->id, null, ['entered' => $r['entered'], 'refused' => $r['refused']]);
                         $why = collect($r['rows'])->where('status', '!=', 'entered')->take(8)->map(fn ($x) => "Row {$x['line']} ({$x['email']}): {$x['reason']}")->implode("\n");
                         Notification::make()->success()->title("{$r['entered']} entered, {$r['refused']} refused")->body($why ?: null)->persistent()->send();
