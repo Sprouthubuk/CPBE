@@ -6,6 +6,7 @@ use App\Filament\Resources\BundleTiers\Pages\CreateBundleTier;
 use App\Filament\Resources\BundleTiers\Pages\EditBundleTier;
 use App\Filament\Resources\BundleTiers\Pages\ListBundleTiers;
 use App\Models\BundleTier;
+use App\Support\Roles;
 use BackedEnum;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\TextInput;
@@ -23,7 +24,7 @@ class BundleTierResource extends Resource
     /** Admin roles (App\Support\Roles): the marketing area. */
     public static function canAccess(): bool
     {
-        return \App\Support\Roles::allows('marketing');
+        return Roles::allows('marketing');
     }
 
     protected static ?string $model = BundleTier::class;

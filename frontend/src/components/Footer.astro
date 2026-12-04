@@ -18,8 +18,8 @@ const socials: [string | null, string, string][] = [
       </div>
       <nav aria-label="Play"><h2>Play</h2><a href="/competitions">All Competitions</a><a href="/competitions?type=instant">Instant Wins</a><a href="/competitions?type=draw">Live Draws</a><a href="/winners">Winners</a><a href="/instant-winners">Instant Winners</a></nav>
       <nav aria-label="Help"><h2>Help</h2><a href="/how-it-works">How It Works</a><a href="/faq">FAQs</a><a href="/contact">Contact Us</a><a href="/account">My Account</a><a href="/entry-lists">Entry Lists</a></nav>
-      <nav aria-label="The rules"><h2>The Rules</h2><a href="/legal/terms">Terms &amp; Conditions</a><a href="/free-entry">Free Postal Entry</a><a href="/legal/privacy">Privacy Policy</a><a href="/legal/cookies">Cookie Policy</a><a href="/legal/cookies" data-cookie-settings>Cookie Settings</a></nav>
-      <nav aria-label="Safer play"><h2>Safer Play</h2><a href="/account/safer-play">Set Limits</a><a href="/account/safer-play">Take A Break</a><a href="/legal/complaints">Complaints</a></nav>
+      <nav aria-label="The rules"><h2>The Rules</h2><a href="/legal/terms">Terms &amp; Conditions</a><a href="/free-entry">Free Postal Entry</a><a href="/legal/privacy">Privacy Policy</a><a href="/legal/cookies">Cookie Policy</a><a href="/legal/cookies" data-cookie-settings>Cookie Settings</a><a href="/legal/website-terms">Website Terms</a></nav>
+      <nav aria-label="Safer play"><h2>Safer Play</h2><a href="/account/safer-play">Set Limits</a><a href="/account/safer-play">Take A Break</a><a href="/legal/complaints">Complaints</a><a href="/legal/player-protection">Responsible Play</a></nav>
     </div>
     <div class="ft-badges">
       <div class="row wrapx g8"><span class="b">18+ UK ONLY</span><a class="b" href="/free-entry">FREE POSTAL ENTRY</a></div>
@@ -30,7 +30,7 @@ const socials: [string | null, string, string][] = [
         <li><img src="/payments/google-pay.svg" alt="Google Pay" width="48" height="19" /></li>
       </ul>
     </div>
-    {site.translation && <p class="ft-legal" data-testid="translation-note">Translations are automatic and may not be word-perfect. The English version of our terms and competition rules is the official one.</p>}
-    <p class="ft-legal">{COMPANY.tradingName} is a prize competition operator in the United Kingdom. You must be 18 or over and a UK resident to enter. A free postal entry route is available on every competition, with the same chance of winning as a paid entry. © {new Date().getFullYear()} {COMPANY.tradingName} is a trading name of {COMPANY.legalName}, registered in England and Wales, company number {COMPANY.number}. Registered office: {COMPANY.registeredOffice.join(", ")}.{site.supportEmail && <> {site.supportEmail}</>}</p>
+    {site.translation && <p class="ft-legal" data-testid="translation-note"><button type="button" class="tap ft-translate" data-translate hidden>Translate This Site</button> Translations are automatic (by Weglot, which receives the page’s text) and may not be word-perfect. The English version of our terms and competition rules is the official one.</p>}
+    <p class="ft-legal">{COMPANY.tradingName} is a prize competition operator in the United Kingdom. You must be 18 or over and a UK resident to enter. A free postal entry route is available on every competition, with the same chance of winning as a paid entry. © {new Date().getFullYear()} {COMPANY.tradingName}. {COMPANY.tradingName} is a trading name of {COMPANY.legalName}, registered in {COMPANY.registeredIn}, company number {COMPANY.number}. Registered office: {COMPANY.registeredOffice.join(", ")}.{site.supportEmail && <> {site.supportEmail}</>}</p>
   </div>
 </footer>

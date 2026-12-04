@@ -49,7 +49,7 @@ const community = [
         <h1 class="h1" style="margin:0">{lead}{tail && <span class="np" style="display:block">{tail}</span>}</h1>
         <p class="p" style="font-size:18px;line-height:1.5;max-width:520px;margin:0">{featured.subtitle ?? featured.description.split(/(?<=\.)\s/)[0].slice(0, 160)}{isDraw && featured.drawAt ? <> Drawn live on Facebook, {ukDateTime(featured.drawAt)}.</> : null}</p>
         <div style="max-width:520px">
-          <div class="eyebrow" style="margin-bottom:10px">{opensLater ? "Opens in" : isDraw ? "Throw starts in" : "Closes in"}</div>
+          <div class="eyebrow" style="margin-bottom:10px">{opensLater ? "Opens in" : isDraw ? "Draw starts in" : "Closes in"}</div>
           <Countdown until={opensLater ?? (isDraw ? featured.drawAt ?? featured.closesAt : featured.closesAt)} size="xl" />
         </div>
         <div class="stack g8" style="max-width:520px">
@@ -65,7 +65,8 @@ const community = [
         </div>
         <p class="hint" style="margin:0;font-size:13px">18+ UK only · <a href="/free-entry">Free postal entry</a> · <a href="/legal/terms">T&amp;Cs</a></p>
       </div>
-      <a class="hero-art cp-tilt cp-in" style="animation-delay:.3s" href={`/competitions/${featured.slug}`} aria-label={featured.title}>
+      <a class="hero-art cp-tilt cp-in" style="animation-delay:.3s" href={`/competitions/${featured.slug}`}>
+        <span class="sr-only">{featured.title}</span>
         <Dartboard class="vc-board" spin />
         <img src={featured.image} srcset={featured.imageSrcset ?? undefined} sizes="(min-width:960px) 520px, 100vw" alt="" width="640" height="640" fetchpriority="high">
         <span class="vc-badge urgent" style="animation:none">Featured</span>

@@ -3,22 +3,29 @@
 namespace App\Services;
 
 use App\Models\Competition;
+use App\Models\ContactMessage;
 use App\Models\CostEntry;
 use App\Models\Dispute;
+use App\Models\HarmFlag;
+use App\Models\IdCheck;
 use App\Models\LedgerEntry;
 use App\Models\LoyaltyEntry;
 use App\Models\Membership;
 use App\Models\Order;
 use App\Models\OrderLine;
 use App\Models\PostalEntry;
+use App\Models\PricingRecommendation;
 use App\Models\PrizeClaim;
 use App\Models\Referral;
 use App\Models\ReferralReward;
 use App\Models\Setting;
 use App\Models\SettlementLine;
 use App\Models\User;
+use App\Models\Withdrawal;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Sprouthub\Verity\Models\InstantPrize;
 use Sprouthub\Verity\Models\Winner;
 
@@ -87,6 +94,13 @@ class Reports
         $promoEntries = (int) (clone $lines)->whereIn('source', ['voucher', 'loyalty', 'membership'])->sum('quantity')
             + (int) (clone $lines)->whereHas('order', fn ($q) => $q->where('total_pence', 0))->whereNull('source')->sum('quantity');
         $postal = PostalEntry::query()->where('status', 'entered')->whereBetween('received_at', [$from, $to])->count();
+        // SOW 2.14: entries by how they were paid and by competition type, for audit. These sit inside the rows above,
+        // so nothing is counted twice: credit-paid entries are the share of each paid line covered by bonus credit.
+        $creditEntries = (int) round((float) OrderLine::query()->join('orders', 'orders.id', '=', 'order_lines.order_id')
+            ->whereIn('orders.status', ['paid', 'refunded'])->whereBetween('orders.paid_at', [$from, $to])->where('orders.total_pence', '>', 0)->where('orders.paid_bonus_pence', '>', 0)
+            ->selectRaw('COALESCE(SUM(order_lines.paid_quantity * 1.0 * orders.paid_bonus_pence / orders.total_pence), 0) s')->value('s'));
+        $instantEntries = (int) (clone $lines)->whereHas('competition', fn ($q) => $q->where('type', 'instant'))->sum('quantity')
+            + PostalEntry::query()->where('status', 'entered')->whereBetween('received_at', [$from, $to])->whereIn('competition_id', Competition::query()->where('type', 'instant')->select('id'))->count();
 
         $instantPrizes = (int) Winner::query()->where('type', 'instant')->where('status', 'active')->whereBetween('created_at', [$from, $to])->sum('prize_value_pence');
         $drawPrizes = (int) Competition::query()->where('type', 'draw')->whereNotNull('ended_at')->whereBetween('ended_at', [$from, $to])
@@ -94,17 +108,24 @@ class Reports
         $manual = CostEntry::query()->whereDate('date', '>=', $from->copy()->timezone('Europe/London')->toDateString())->whereDate('date', '<=', $to->copy()->timezone('Europe/London')->toDateString())->get();
         $fees = self::cardFee($cardPence, $cardPayments);
         $net = $real + $membershipRevenue - $refunds;
+        // Amendment 3: VAT shown on its own (the rate, if any, is in Settings; prices include it).
+        $vatPct = Setting::int('vat_pct');
+        $vat = $vatPct > 0 ? intdiv(($real + $membershipRevenue - $refunds) * $vatPct, 100 + $vatPct) : 0;
         $costs = [
             'Instant-win prizes' => $instantPrizes,
             'Draw prizes' => $drawPrizes,
             'Payment fees (estimated)' => $fees,
-            'Bonus credit used' => $bonusUsed,
+            'Promotions (bonus credit used)' => $bonusUsed,
         ];
+        if ($vatPct > 0) {
+            $costs['VAT ('.$vatPct.'%)'] = $vat;
+        }
         foreach (CostEntry::CATEGORIES as $k => $label) {
             $costs[$label.' (entered)'] = (int) $manual->where('category', $k)->sum('amount_pence');
         }
         $totalCosts = array_sum($costs);
         $profit = $net - $totalCosts;
+        $grossProfit = $net - $instantPrizes - $drawPrizes;
 
         return [
             'grossSales' => $gross, 'realMoney' => $real, 'bonusUsed' => $bonusUsed, 'discounts' => $discounts, 'refunds' => $refunds,
@@ -113,8 +134,117 @@ class Reports
             'costs' => $costs, 'totalCosts' => $totalCosts,
             'costBasis' => ['actual' => (int) $manual->where('basis', 'actual')->sum('amount_pence'), 'estimated' => (int) $manual->where('basis', 'estimated')->sum('amount_pence') + $fees,
                 'forecast' => (int) $manual->where('basis', 'forecast')->sum('amount_pence')],
+            'entryDetail' => ['Paid with site credit (within Paid)' => min($creditEntries, $paidEntries), 'In instant-win competitions (within all of the above)' => $instantEntries],
+            'grossProfit' => $grossProfit, 'grossMarginPct' => $net > 0 ? round($grossProfit * 100 / $net, 1) : null,
             'profit' => $profit, 'marginPct' => $net > 0 ? round($profit * 100 / $net, 1) : null,
+            'vat' => $vat, 'vatPct' => $vatPct,
+            // Amendment 3: what each entry actually brought in, and costs the figures don't include yet.
+            'effectivePerTicket' => ($all = $paidEntries + $bundleFree + $bonusEntries + $promoEntries) > 0 ? intdiv($net, $all) : null,
+            'missingCosts' => $this->missingCosts($from, $to, $manual),
+            'asOf' => now()->toIso8601String(),
         ];
+    }
+
+    /**
+     * Amendment 3: costs that aren't recorded yet, so the profit shown is known to be incomplete: ended draws with no
+     * prize cost, sales channels with revenue but no marketing spend entered, and no running costs this period.
+     *
+     * @return list<string>
+     */
+    public function missingCosts(Carbon $from, Carbon $to, ?Collection $manual = null): array
+    {
+        $out = [];
+        foreach (Competition::query()->published()->where('type', 'draw')->whereNull('prize_cost_pence')->where('closes_at', '<=', now())->whereBetween('closes_at', [$from, $to])->pluck('title') as $t) {
+            $out[] = "{$t}: no prize cost entered (using the prize value).";
+        }
+        $manual ??= CostEntry::query()->whereDate('date', '>=', $from->copy()->timezone('Europe/London')->toDateString())->whereDate('date', '<=', $to->copy()->timezone('Europe/London')->toDateString())->get();
+        $spendChannels = $manual->where('category', 'marketing')->pluck('channel')->filter()->unique()->all();
+        $paidChannels = $this->paid($from, $to)->whereNotNull('channel')->where('channel', '!=', 'direct')->distinct()->pluck('channel')->all();
+        foreach (array_diff($paidChannels, $spendChannels) as $ch) {
+            $out[] = "Sales came from {$ch} but no {$ch} spend is entered for the period.";
+        }
+        if ($manual->where('category', 'operating')->isEmpty()) {
+            $out[] = 'No running costs entered for the period.';
+        }
+
+        return array_values($out);
+    }
+
+    /**
+     * Amendment 2: daily totals for the accounts, one row per UK day: sales, refunds, site credit used, wallet
+     * balances at the end of the day and payment provider fees. A plain CSV / Excel layout that accounting and
+     * bookkeeping software imports (or the journal() layout below).
+     *
+     * @return list<array<string, int|string>>
+     */
+    public function dailyTotals(Carbon $from, Carbon $to): array
+    {
+        $tz = 'Europe/London';
+        $days = [];
+        for ($d = $from->copy()->timezone($tz)->startOfDay(); $d->lte($to->copy()->timezone($tz)); $d->addDay()) {
+            $days[$d->toDateString()] = ['start' => $d->copy()->utc(), 'end' => $d->copy()->endOfDay()->utc()];
+        }
+        // Wallet balances: the opening balance, then each day's movements.
+        $bal = fn (Carbon $before) => LedgerEntry::query()->where('created_at', '<', $before)->selectRaw("bucket, COALESCE(SUM(CASE WHEN direction = 'credit' THEN amount_pence ELSE -amount_pence END), 0) s")->groupBy('bucket')->pluck('s', 'bucket');
+        $running = $bal($from)->map(fn ($v) => (int) $v)->all();
+        $rows = [];
+        foreach ($days as $date => $w) {
+            $o = Order::query()->whereIn('status', ['paid', 'refunded'])->whereBetween('paid_at', [$w['start'], $w['end']]);
+            $tickets = (clone $o)->whereIn('order_type', ['tickets', 'membership']);
+            $card = (int) (clone $o)->sum('card_pence');
+            $payments = (clone $o)->where('card_pence', '>', 0)->count();
+            $moves = LedgerEntry::query()->whereBetween('created_at', [$w['start'], $w['end']])
+                ->selectRaw("bucket, COALESCE(SUM(CASE WHEN direction = 'credit' THEN amount_pence ELSE -amount_pence END), 0) s")->groupBy('bucket')->pluck('s', 'bucket');
+            foreach ($moves as $b => $v) {
+                $running[$b] = ($running[$b] ?? 0) + (int) $v;
+            }
+            $rows[] = [
+                'Date' => $date,
+                'Sales (entries and memberships)' => (int) (clone $tickets)->sum('total_pence'),
+                'Paid by card' => $card,
+                'Paid from wallet cash and winnings' => (int) (clone $tickets)->selectRaw('COALESCE(SUM(paid_deposit_pence + paid_winnings_pence), 0) s')->value('s'),
+                'Site credit used (bonus)' => (int) (clone $tickets)->sum('paid_bonus_pence'),
+                'Promo code discounts' => (int) (clone $tickets)->sum('discount_pence'),
+                'Wallet top-ups' => (int) (clone $o)->where('order_type', 'deposit')->sum('total_pence'),
+                'Refunds' => (int) Order::query()->where('status', 'refunded')->whereBetween('updated_at', [$w['start'], $w['end']])->sum('card_pence'),
+                'Payment fees (estimated)' => self::cardFee($card, $payments),
+                'Withdrawals paid' => (int) Withdrawal::query()->where('status', 'paid')->whereBetween('decided_at', [$w['start'], $w['end']])->sum('amount_pence'),
+                'Wallet cash at end of day' => (int) ($running['deposit'] ?? 0),
+                'Wallet winnings at end of day' => (int) ($running['winnings'] ?? 0),
+                'Site credit at end of day' => (int) ($running['bonus'] ?? 0),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * The same days as journal lines (Date, Reference, Description, Account, Debit, Credit, in pounds), for software
+     * that imports manual journals. Account names are generic: map them to the chart of accounts once.
+     *
+     * @return list<list<string|float>>
+     */
+    public function journal(Carbon $from, Carbon $to): array
+    {
+        $out = [['Date', 'Reference', 'Description', 'Account', 'Debit', 'Credit']];
+        $p = fn (int $pence) => round($pence / 100, 2);
+        foreach ($this->dailyTotals($from, $to) as $d) {
+            $ref = 'DAY-'.str_replace('-', '', $d['Date']);
+            $lines = [
+                ['Card clearing', $d['Paid by card'], 0], ['Player wallets (cash and winnings)', $d['Paid from wallet cash and winnings'], 0],
+                ['Promotional credit', $d['Site credit used (bonus)'], 0], ['Competition sales', 0, $d['Sales (entries and memberships)']],
+                ['Card clearing', $d['Wallet top-ups'], 0], ['Player wallets (cash and winnings)', 0, $d['Wallet top-ups']],
+                ['Refunds', $d['Refunds'], 0], ['Card clearing', 0, $d['Refunds']],
+                ['Payment fees', $d['Payment fees (estimated)'], 0], ['Card clearing', 0, $d['Payment fees (estimated)']],
+            ];
+            foreach ($lines as [$acc, $dr, $cr]) {
+                if ($dr > 0 || $cr > 0) {
+                    $out[] = [$d['Date'], $ref, 'Daily totals '.$d['Date'], $acc, $p($dr), $p($cr)];
+                }
+            }
+        }
+
+        return $out;
     }
 
     /** Sales for today, this week, month, year and all time (the headline row). */
@@ -139,37 +269,139 @@ class Reports
      */
     public function competitions(): Collection
     {
+        return Competition::query()->published()->where('closes_at', '>', now()->subDays(14))->with('prizes')->get()
+            ->map(fn (Competition $c) => $this->competitionRow($c))->sortByDesc('revenue')->values();
+    }
+
+    /** One competition's live figures (the Competitions tab row; also what the pricing assistant sees). */
+    public function competitionRow(Competition $c): array
+    {
         $since = now()->subDay();
+        $sold = $this->state->sold($c);
+        $lines = OrderLine::query()->where('competition_id', $c->id)->whereHas('order', fn ($q) => $q->where('status', 'paid'));
+        $revenue = (int) (clone $lines)->sum('line_pence');
+        $last24 = (int) (clone $lines)->whereHas('order', fn ($q) => $q->where('paid_at', '>=', $since))->sum('quantity');
+        $perHour = $last24 / 24;
+        $hoursLeft = max(0, now()->diffInSeconds($c->closes_at, false) / 3600);
+        $left = max(0, $c->max_tickets - $sold);
+        $forecastSold = (int) min($c->max_tickets, $sold + floor($perHour * $hoursLeft));
+        $sellOutAt = $perHour > 0 && $left > 0 ? now()->addSeconds((int) ($left / $perHour * 3600)) : null;
+        $prizeCost = $c->isInstant()
+            ? (int) $c->prizes->sum(fn ($p) => $p->value_pence * $p->quantity) + (int) ($c->end_prize_value_pence ?? 0) * max(1, (int) $c->end_prize_count)
+            : (int) ($c->prize_cost_pence ?? $c->end_prize_value_pence ?? 0);
+        $paidOut = $c->isInstant() && $c->verity_ref ? (int) Winner::query()->whereHas('competition', fn ($q) => $q->where('ref', $c->verity_ref))
+            ->where('type', 'instant')->where('status', 'active')->sum('prize_value_pence') : 0;
+        $breakEven = $c->price_pence > 0 ? (int) ceil($prizeCost / $c->price_pence) : null;
+        $forecastRevenue = $sold > 0 ? (int) round($revenue / max(1, $sold) * $forecastSold) : $forecastSold * $c->price_pence;
 
-        return Competition::query()->published()->where('closes_at', '>', now()->subDays(14))->with('prizes')->get()->map(function (Competition $c) use ($since) {
-            $sold = $this->state->sold($c);
-            $lines = OrderLine::query()->where('competition_id', $c->id)->whereHas('order', fn ($q) => $q->where('status', 'paid'));
-            $revenue = (int) (clone $lines)->sum('line_pence');
-            $last24 = (int) (clone $lines)->whereHas('order', fn ($q) => $q->where('paid_at', '>=', $since))->sum('quantity');
-            $perHour = $last24 / 24;
-            $hoursLeft = max(0, now()->diffInSeconds($c->closes_at, false) / 3600);
-            $left = max(0, $c->max_tickets - $sold);
-            $forecastSold = (int) min($c->max_tickets, $sold + floor($perHour * $hoursLeft));
-            $sellOutAt = $perHour > 0 && $left > 0 ? now()->addSeconds((int) ($left / $perHour * 3600)) : null;
-            $prizeCost = $c->isInstant()
-                ? (int) $c->prizes->sum(fn ($p) => $p->value_pence * $p->quantity) + (int) ($c->end_prize_value_pence ?? 0) * max(1, (int) $c->end_prize_count)
-                : (int) ($c->prize_cost_pence ?? $c->end_prize_value_pence ?? 0);
-            $paidOut = $c->isInstant() && $c->verity_ref ? (int) Winner::query()->whereHas('competition', fn ($q) => $q->where('ref', $c->verity_ref))
-                ->where('type', 'instant')->where('status', 'active')->sum('prize_value_pence') : 0;
-            $breakEven = $c->price_pence > 0 ? (int) ceil($prizeCost / $c->price_pence) : null;
-            $forecastRevenue = $sold > 0 ? (int) round($revenue / max(1, $sold) * $forecastSold) : $forecastSold * $c->price_pence;
+        return [
+            'id' => $c->id, 'title' => $c->title, 'slug' => $c->slug, 'type' => $c->type, 'status' => $this->state->status($c),
+            'closesAt' => $c->closes_at, 'sold' => $sold, 'max' => $c->max_tickets, 'soldPct' => $c->max_tickets ? round($sold * 100 / $c->max_tickets, 1) : 0,
+            'revenue' => $revenue, 'perHour' => round($perHour, 1), 'sellOutAt' => $sellOutAt,
+            'forecastSold' => $forecastSold, 'forecastPct' => $c->max_tickets ? round($forecastSold * 100 / $c->max_tickets, 1) : 0,
+            'forecastRevenue' => $forecastRevenue, 'prizeCost' => $prizeCost, 'paidOut' => $paidOut,
+            'breakEvenTickets' => $breakEven, 'profitSoFar' => $revenue - ($c->isInstant() ? $paidOut : 0),
+            'forecastProfit' => $forecastRevenue - $prizeCost,
+            'atRisk' => $breakEven !== null && $forecastSold < $breakEven && $hoursLeft > 0,
+            // Amendment 3: what's left, what each entry really brought in, and profit at each sell-through.
+            'left' => $left,
+            'effectivePerTicket' => $sold > 0 ? intdiv($revenue, $sold) : null,
+            'scenarios' => collect([30, 40, 50, 60, 70, 80, 90, 100])->mapWithKeys(function ($pct) use ($c, $sold, $revenue, $prizeCost) {
+                $tickets = (int) floor($c->max_tickets * $pct / 100);
+                $perTicket = $sold > 0 ? $revenue / $sold : (float) $c->price_pence;
+                $rev = (int) round($perTicket * $tickets);
+                $fees = self::cardFee($rev, (int) ceil($rev / 1000));
 
-            return [
-                'id' => $c->id, 'title' => $c->title, 'slug' => $c->slug, 'type' => $c->type, 'status' => $this->state->status($c),
-                'closesAt' => $c->closes_at, 'sold' => $sold, 'max' => $c->max_tickets, 'soldPct' => $c->max_tickets ? round($sold * 100 / $c->max_tickets, 1) : 0,
-                'revenue' => $revenue, 'perHour' => round($perHour, 1), 'sellOutAt' => $sellOutAt,
-                'forecastSold' => $forecastSold, 'forecastPct' => $c->max_tickets ? round($forecastSold * 100 / $c->max_tickets, 1) : 0,
-                'forecastRevenue' => $forecastRevenue, 'prizeCost' => $prizeCost, 'paidOut' => $paidOut,
-                'breakEvenTickets' => $breakEven, 'profitSoFar' => $revenue - ($c->isInstant() ? $paidOut : 0),
-                'forecastProfit' => $forecastRevenue - $prizeCost,
-                'atRisk' => $breakEven !== null && $forecastSold < $breakEven && $hoursLeft > 0,
-            ];
-        })->sortByDesc('revenue')->values();
+                return [$pct => $rev - $prizeCost - $fees];
+            })->all(),
+            // SOW 2.14 (during): against the saved plan, and what it takes to reach the target margin.
+            'plan' => self::againstPlan($c, $sold, $forecastSold, $forecastRevenue - $prizeCost),
+            'target' => self::toTarget($c, $sold, $revenue, $forecastSold, $prizeCost),
+        ];
+    }
+
+    /** Live or final figures read against the competition's saved plan (null without one). */
+    public static function againstPlan(Competition $c, int $sold, int $forecastSold, int $forecastProfit): ?array
+    {
+        $p = $c->plan;
+        if (! is_array($p) || ! isset($p['expectedSold'])) {
+            return null;
+        }
+        $start = $c->opens_at ?? $c->published_at ?? $c->created_at;
+        $span = max(1, $start->diffInSeconds($c->closes_at));
+        $gone = min(1, max(0, $start->diffInSeconds(now(), false) / $span));
+        $byNow = (int) round($p['expectedSold'] * $gone);
+
+        return ['expectedSold' => (int) $p['expectedSold'], 'expectedRevenue' => (int) ($p['expectedRevenue'] ?? 0), 'expectedProfit' => (int) ($p['expectedProfit'] ?? 0),
+            'soldByNow' => $byNow, 'pacePct' => $byNow > 0 ? round($sold * 100 / $byNow, 1) : null,
+            'forecastVsPlanProfit' => $forecastProfit - (int) ($p['expectedProfit'] ?? 0), 'savedAt' => $p['savedAt'] ?? null];
+    }
+
+    /**
+     * Tickets needed at today's revenue per ticket to reach the target margin (Settings), and the average price the
+     * rest of the forecast sales would need for it. Payment fees are allowed for; null where it can't be reached.
+     */
+    public static function toTarget(Competition $c, int $sold, int $revenue, int $forecastSold, int $prizeCost): array
+    {
+        $t = Setting::int('pricing_target_margin_pct');
+        $keep = 1 - $t / 100 - max(0, Setting::int('payment_fee_bp')) / 10000;
+        $needRevenue = $keep > 0 ? (int) ceil($prizeCost / $keep) : null;
+        $perTicket = $sold > 0 ? $revenue / $sold : (float) $c->price_pence;
+        $tickets = $needRevenue !== null && $perTicket > 0 ? (int) ceil($needRevenue / $perTicket) : null;
+        $restSold = max(0, $forecastSold - $sold);
+        $price = $needRevenue !== null && $restSold > 0 ? (int) ceil(max(0, $needRevenue - $revenue) / $restSold) : null;
+
+        return ['marginPct' => $t, 'revenue' => $needRevenue, 'tickets' => $tickets !== null && $tickets <= $c->max_tickets ? $tickets : null,
+            'reachable' => $tickets !== null && $tickets <= $c->max_tickets, 'priceForRest' => $price];
+    }
+
+    /**
+     * SOW 2.14 (after): every finished competition closing in the period: final revenue, each cost, gross profit,
+     * profit and margin, against its plan and against the average of earlier competitions of the same type.
+     */
+    public function finished(Carbon $from, Carbon $to): Collection
+    {
+        $rows = Competition::query()->published()->where('closes_at', '<=', now())->whereBetween('closes_at', [$from, $to])->with('prizes')
+            ->orderBy('closes_at')->limit(500)->get()->map(function (Competition $c) {
+                $sold = $this->state->sold($c);
+                $lines = OrderLine::query()->where('competition_id', $c->id)->whereHas('order', fn ($q) => $q->where('status', 'paid'));
+                $revenue = (int) (clone $lines)->sum('line_pence');
+                $orders = (int) (clone $lines)->distinct()->count('order_id');
+                $prizes = $c->isInstant()
+                    ? ($c->verity_ref ? (int) Winner::query()->whereHas('competition', fn ($q) => $q->where('ref', $c->verity_ref))->where('status', 'active')->sum('prize_value_pence') : 0)
+                    : (int) ($c->prize_cost_pence ?? $c->end_prize_value_pence ?? 0);
+                $fees = self::cardFee($revenue, $orders);
+                $marketing = (int) CostEntry::query()->where('competition_id', $c->id)->sum('amount_pence');
+                $profit = $revenue - $prizes - $fees - $marketing;
+
+                return ['id' => $c->id, 'title' => $c->title, 'type' => $c->type, 'closedAt' => $c->closes_at, 'sold' => $sold, 'max' => (int) $c->max_tickets,
+                    'soldPct' => $c->max_tickets ? round($sold * 100 / $c->max_tickets, 1) : 0, 'revenue' => $revenue, 'prizes' => $prizes, 'fees' => $fees,
+                    'otherCosts' => $marketing, 'grossProfit' => $revenue - $prizes, 'profit' => $profit,
+                    'marginPct' => $revenue > 0 ? round($profit * 100 / $revenue, 1) : null,
+                    'plannedProfit' => is_array($c->plan) ? (int) ($c->plan['expectedProfit'] ?? 0) : null];
+            })->values();
+        // Against earlier ones of the same type: the average margin of those that closed before it.
+        $seen = [];
+
+        return $rows->map(function (array $r) use (&$seen) {
+            $earlier = $seen[$r['type']] ?? [];
+            $r['vsPlan'] = $r['plannedProfit'] !== null ? $r['profit'] - $r['plannedProfit'] : null;
+            $r['avgEarlierMarginPct'] = $earlier ? round(array_sum($earlier) / count($earlier), 1) : null;
+            $r['vsEarlierPts'] = $r['avgEarlierMarginPct'] !== null && $r['marginPct'] !== null ? round($r['marginPct'] - $r['avgEarlierMarginPct'], 1) : null;
+            if ($r['marginPct'] !== null) {
+                $seen[$r['type']][] = $r['marginPct'];
+            }
+
+            return $r;
+        })->reverse()->values();
+    }
+
+    /** Best and worst performers by profit among competitions finished in the period (three each). */
+    public function performers(Carbon $from, Carbon $to): array
+    {
+        $all = $this->finished($from, $to)->sortByDesc('profit')->values();
+
+        return ['best' => $all->take(3)->values()->all(), 'worst' => $all->count() > 3 ? $all->reverse()->take(3)->values()->all() : []];
     }
 
     /** Customer level: new, active, repeat and inactive players, AOV, lifetime value, retention and repeat purchase. */
@@ -196,7 +428,60 @@ class Reports
             'ltv' => $lifetime->count() ? intdiv((int) $lifetime->sum(), $lifetime->count()) : 0,
             'retentionPct' => $prev->count() ? round($prev->intersect($now)->count() * 100 / $prev->count(), 1) : null,
             'repeatPct' => $now->count() ? round($counts->filter(fn ($n) => $n > 1)->count() * 100 / $now->count(), 1) : null,
+            // SOW 2.14 detailed: how often players buy, the biggest spenders, how long since others bought, favourite
+            // prize categories and what referrals brought in.
+            'frequency' => ['1 order' => $counts->filter(fn ($n) => $n === 1)->count(), '2–3 orders' => $counts->filter(fn ($n) => $n >= 2 && $n <= 3)->count(),
+                '4–9 orders' => $counts->filter(fn ($n) => $n >= 4 && $n <= 9)->count(), '10 or more' => $counts->filter(fn ($n) => $n >= 10)->count()],
+            'ordersPerBuyer' => $now->count() ? round($ordersNow->count() / $now->count(), 1) : null,
+            'topPlayers' => $this->topPlayers($from, $to),
+            'lapsed' => $this->lapsed(),
+            'categories' => $this->categories($from, $to),
+            'referralsJoined' => Referral::query()->whereBetween('created_at', [$from, $to])->count(),
+            'referralsQualified' => Referral::query()->where('status', 'rewarded')->whereBetween('rewarded_at', [$from, $to])->count(),
         ];
+    }
+
+    /** The ten biggest spenders (real money) in the period. */
+    private function topPlayers(Carbon $from, Carbon $to): array
+    {
+        $rows = $this->paid($from, $to)->where('total_pence', '>', 0)->selectRaw('user_id, COUNT(*) n, SUM(card_pence + paid_deposit_pence + paid_winnings_pence) s')
+            ->groupBy('user_id')->orderByDesc('s')->limit(10)->get();
+        $users = User::query()->whereIn('id', $rows->pluck('user_id'))->get(['id', 'first_name', 'last_name', 'email'])->keyBy('id');
+
+        return $rows->map(fn ($r) => ['id' => (int) $r->user_id, 'name' => trim(($users[$r->user_id]->first_name ?? '').' '.($users[$r->user_id]->last_name ?? '')),
+            'email' => $users[$r->user_id]->email ?? '', 'orders' => (int) $r->n, 'spend' => (int) $r->s])->all();
+    }
+
+    /** Players who have bought before, by how long since their last order. */
+    private function lapsed(): array
+    {
+        $last = Order::query()->where('order_type', 'tickets')->where('status', 'paid')->where('total_pence', '>', 0)
+            ->selectRaw('user_id, MAX(paid_at) l')->groupBy('user_id')->pluck('l');
+        $days = $last->map(fn ($l) => Carbon::parse($l)->diffInDays(now()));
+
+        return ['30–59 days' => $days->filter(fn ($d) => $d >= 30 && $d < 60)->count(), '60–89 days' => $days->filter(fn ($d) => $d >= 60 && $d < 90)->count(),
+            '90 days or more' => $days->filter(fn ($d) => $d >= 90)->count()];
+    }
+
+    /** Prize categories (a competition's tags): revenue, entries and different buyers in the period. */
+    private function categories(Carbon $from, Carbon $to): array
+    {
+        $lines = OrderLine::query()->with(['competition:id,tags,type', 'order:id,user_id'])->whereHas('order', fn ($q) => $q->where('status', 'paid')->whereBetween('paid_at', [$from, $to])->where('total_pence', '>', 0))
+            ->get(['id', 'order_id', 'competition_id', 'quantity', 'line_pence']);
+        $out = [];
+        foreach ($lines as $l) {
+            $tags = (array) ($l->competition?->tags ?: [$l->competition?->type === 'instant' ? 'Instant wins' : 'Uncategorised']);
+            foreach ($tags as $tag) {
+                $out[$tag] ??= ['revenue' => 0, 'entries' => 0, 'buyers' => []];
+                $out[$tag]['revenue'] += (int) $l->line_pence;
+                $out[$tag]['entries'] += (int) $l->quantity;
+                $out[$tag]['buyers'][$l->order?->user_id] = true;
+            }
+        }
+        $out = array_map(fn ($r) => ['revenue' => $r['revenue'], 'entries' => $r['entries'], 'buyers' => count($r['buyers'])], $out);
+        uasort($out, fn ($a, $b) => $b['revenue'] <=> $a['revenue']);
+
+        return $out;
     }
 
     /** Marketing: spend (entered costs), revenue and new customers by channel, return on ad spend, cost per new customer. */
@@ -213,7 +498,14 @@ class Reports
         $newBy = $orders->filter(fn ($o) => isset($firsts[$o->user_id]) && $o->paid_at->equalTo(Carbon::parse($firsts[$o->user_id])))
             ->unique('user_id')->groupBy(fn ($o) => $o->channel ?: 'direct')->map->count();
         $channels = collect([...$spend->keys(), ...$revenue->keys(), ...$newBy->keys()])->unique()->values();
+        // Amendment 3: checkout conversion (paid / started) and profit by channel, after an equal share of prize cost and fees.
+        $started = Order::query()->where('order_type', 'tickets')->whereBetween('created_at', [$from, $to])->selectRaw("COALESCE(channel, 'direct') ch, COUNT(*) n, SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) p")
+            ->groupBy('ch')->get()->keyBy('ch');
+        $co = $this->company($from, $to);
+        $costShare = $co['netRevenue'] > 0 ? ($co['costs']['Instant-win prizes'] + $co['costs']['Draw prizes'] + $co['costs']['Payment fees (estimated)']) / $co['netRevenue'] : 0;
         $rows = $channels->map(fn ($ch) => [
+            'conversionPct' => isset($started[$ch]) && $started[$ch]->n > 0 ? round($started[$ch]->p * 100 / $started[$ch]->n, 1) : null,
+            'profit' => (int) round(($revenue[$ch] ?? 0) * (1 - $costShare)) - ($spend[$ch] ?? 0),
             'channel' => $ch, 'spend' => $spend[$ch] ?? 0, 'revenue' => $revenue[$ch] ?? 0, 'newCustomers' => $newBy[$ch] ?? 0,
             'roas' => ($spend[$ch] ?? 0) > 0 ? round(($revenue[$ch] ?? 0) / $spend[$ch], 2) : null,
             'cpa' => ($newBy[$ch] ?? 0) > 0 && ($spend[$ch] ?? 0) > 0 ? intdiv($spend[$ch], $newBy[$ch]) : null,
@@ -241,7 +533,34 @@ class Reports
             'referralsToReview' => Referral::query()->where('status', 'review')->count(),
             'busyIps' => Order::query()->whereNotNull('ip')->where('created_at', '>=', now()->subHour())->selectRaw('ip, COUNT(*) n')->groupBy('ip')
                 ->having('n', '>', 20)->pluck('n', 'ip')->all(),
+            // Amendment 3: complaints, system errors and urgent tasks.
+            'complaints' => ContactMessage::query()->whereNull('handled_at')->where('topic', 'like', '%omplain%')->count(),
+            'unansweredMessages' => ContactMessage::query()->whereNull('handled_at')->count(),
+            'systemErrors' => (Schema::hasTable('failed_jobs') ? (int) DB::table('failed_jobs')->where('failed_at', '>=', now()->subDay())->count() : 0)
+                + Order::query()->where('needs_attention', true)->where('updated_at', '>=', now()->subDay())->count(),
+            'urgent' => $this->urgent(),
         ];
+    }
+
+    /**
+     * Amendment 3: what needs a person now, each with where to deal with it.
+     *
+     * @return list<array{label: string, count: int, url: string}>
+     */
+    public function urgent(): array
+    {
+        $rows = [
+            ['Orders needing attention', Order::query()->where('needs_attention', true)->where('status', 'paid')->count(), '/admin/orders'],
+            ['Player protection flags', HarmFlag::query()->whereNull('reviewed_at')->count(), '/admin/player-protection'],
+            ['ID checks waiting', IdCheck::query()->where('status', 'pending')->count(), '/admin/id-checks'],
+            ['Prizes to send', PrizeClaim::query()->where('status', 'open')->count(), '/admin/prize-claims'],
+            ['Disputes due within 3 days', Dispute::query()->whereIn('status', ['open', 'evidence_sent'])->whereNotNull('respond_by')->where('respond_by', '<=', now()->addDays(3))->count(), '/admin/disputes'],
+            ['Pricing suggestions to review', PricingRecommendation::query()->where('status', 'pending')->count(), '/admin/pricing-assistant'],
+            ['Withdrawals to pay', Withdrawal::query()->where('status', 'requested')->count(), '/admin/withdrawals'],
+            ['Unanswered messages', ContactMessage::query()->whereNull('handled_at')->count(), '/admin/contact-messages'],
+        ];
+
+        return array_values(array_map(fn ($r) => ['label' => $r[0], 'count' => $r[1], 'url' => $r[2]], array_filter($rows, fn ($r) => $r[1] > 0)));
     }
 
     /** Instant wins by game: plays, winners, prizes paid and still to win, cost against revenue. */

@@ -6,6 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Presenters\CompetitionPresenter;
 use App\Models\Competition;
 use App\Models\Referral;
+use App\Models\ReferralReward;
+use App\Models\ReferralScheme;
+use App\Models\Setting;
 use App\Models\Voucher;
 use App\Services\Referrals;
 use App\Services\Settings;
@@ -38,7 +41,7 @@ class ReferralController extends Controller
             'code' => $code,
             'link' => rtrim((string) config('app.frontend_url'), '/').'/r/'.$code,
             'stats' => $referrals->stats($u),
-            'rewardType' => \App\Models\Setting::get('referral_reward_type') === 'credit' ? 'credit' : 'tickets',
+            'rewardType' => Setting::get('referral_reward_type') === 'credit' ? 'credit' : 'tickets',
             'rewardTickets' => Settings::bounded('referral_reward_tickets', 1, 1000),
             'rewardCreditPence' => Settings::bounded('referral_reward_credit_pence', 1, 100000),
             'minPurchasePence' => Settings::bounded('referral_min_purchase_pence', 0, 100000),
@@ -49,13 +52,13 @@ class ReferralController extends Controller
             // SOW 2.13: the scheme this player's referrals join now (null: the standard reward above applies).
             'scheme' => ($s = $referrals->schemeFor($u)) ? [
                 'name' => $s->name, 'qualifying' => $s->qualifying, 'minSpendPence' => (int) $s->min_spend_pence,
-                'referrerReward' => \App\Models\ReferralScheme::describe($s->referrer_reward_type, (int) $s->referrer_reward_amount),
-                'friendReward' => \App\Models\ReferralScheme::describe($s->friend_reward_type, (int) $s->friend_reward_amount),
+                'referrerReward' => ReferralScheme::describe($s->referrer_reward_type, (int) $s->referrer_reward_amount),
+                'friendReward' => ReferralScheme::describe($s->friend_reward_type, (int) $s->friend_reward_amount),
                 'endsAt' => $s->ends_at?->toIso8601ZuluString(),
             ] : null,
             'schemeClosed' => $referrals->schemeFor($u) === false,
-            'rewards' => \App\Models\ReferralReward::query()->where('user_id', $u->id)->latest('id')->limit(50)->get()
-                ->map(fn ($rw) => ['level' => $rw->level, 'reward' => \App\Models\ReferralScheme::describe($rw->type, $rw->amount), 'status' => $rw->status,
+            'rewards' => ReferralReward::query()->where('user_id', $u->id)->latest('id')->limit(50)->get()
+                ->map(fn ($rw) => ['level' => $rw->level, 'reward' => ReferralScheme::describe($rw->type, $rw->amount), 'status' => $rw->status,
                     'at' => $rw->created_at->toIso8601ZuluString()]),
         ]);
     }

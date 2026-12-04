@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\Loyalty;
+use App\Services\Referrals;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -24,6 +26,7 @@ class Order extends Model
     {
         return [
             'needs_attention' => 'boolean',
+            'credit_allowed' => 'boolean',
             'paid_at' => 'datetime',
             'closed_at' => 'datetime',
             'fulfilled_at' => 'datetime',
@@ -51,8 +54,8 @@ class Order extends Model
         // A refunded ticket order may have qualified a referral or earned points: take back what it unlocked.
         static::updated(function (Order $o) {
             if ($o->wasChanged('status') && $o->status === 'refunded' && $o->order_type === 'tickets') {
-                app(\App\Services\Referrals::class)->orderReversed($o);
-                app(\App\Services\Loyalty::class)->orderReversed($o);
+                app(Referrals::class)->orderReversed($o);
+                app(Loyalty::class)->orderReversed($o);
             }
         });
     }

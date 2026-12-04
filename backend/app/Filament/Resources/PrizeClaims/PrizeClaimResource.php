@@ -6,6 +6,7 @@ use App\Filament\Resources\PrizeClaims\Pages\ListPrizeClaims;
 use App\Filament\Support\Money;
 use App\Models\AdminAction;
 use App\Models\PrizeClaim;
+use App\Support\Roles;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
@@ -21,7 +22,7 @@ class PrizeClaimResource extends Resource
     /** Admin roles (App\Support\Roles): the verification area. */
     public static function canAccess(): bool
     {
-        return \App\Support\Roles::allows('verification');
+        return Roles::allows('verification');
     }
 
     protected static ?string $model = PrizeClaim::class;

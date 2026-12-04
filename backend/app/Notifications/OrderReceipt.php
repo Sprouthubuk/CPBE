@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Models\MembershipTier;
 use App\Models\Order;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -28,7 +29,7 @@ class OrderReceipt extends Notification
         $site = rtrim((string) config('app.frontend_url'), '/');
         $money = fn (int $p) => '£'.number_format($p / 100, 2);
         if ($o->order_type === 'membership') {
-            $tier = \App\Models\MembershipTier::query()->find($o->membership_tier_id);
+            $tier = MembershipTier::query()->find($o->membership_tier_id);
 
             return (new MailMessage)->subject(($o->membership_kind === 'renewal' ? 'Membership Renewed · ' : 'Membership Payment · ').$o->number)
                 ->greeting('Thanks, '.$notifiable->first_name.'!')

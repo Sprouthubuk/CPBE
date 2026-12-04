@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Resources\Memberships\Pages\CreateMembershipTier;
+use App\Filament\Resources\Memberships\Pages\ListMemberships;
 use App\Models\LoyaltyProgramme;
 use App\Models\Membership;
 use App\Models\MembershipTier;
@@ -11,8 +13,11 @@ use App\Models\Voucher;
 use App\Payments\FakeGateway;
 use App\Services\Loyalty;
 use App\Services\Memberships;
+use App\Services\Orders;
+use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 /** SOW 2.12: monthly membership tiers, perks, recurring billing, upgrades, downgrades and cancelling. */
@@ -233,9 +238,9 @@ class MembershipsTest extends TestCase
     public function test_the_admin_sets_up_tiers_and_can_end_a_membership(): void
     {
         $admin = User::factory()->admin()->create();
-        $admin->saveAppAuthenticationSecret(app(\Filament\Auth\MultiFactor\App\AppAuthentication::class)->generateSecret());
+        $admin->saveAppAuthenticationSecret(app(AppAuthentication::class)->generateSecret());
         $this->actingAs($admin->refresh());
-        \Livewire\Livewire::test(\App\Filament\Resources\Memberships\Pages\CreateMembershipTier::class)->fillForm([
+        Livewire::test(CreateMembershipTier::class)->fillForm([
             'name' => 'Platinum', 'price_pence' => '29.99', 'active' => true, 'eligibility' => 'anyone',
             'monthly_free_tickets' => 50, 'monthly_bonus_credit_pence' => '10.00', 'early_access_hours' => 48, 'loyalty_bonus_pct' => 100,
         ])->call('create')->assertHasNoFormErrors();
@@ -247,11 +252,11 @@ class MembershipsTest extends TestCase
         $u = $this->player();
         $order = $this->memberships()->join($u, $t, 'card');
         $this->gateway()->settle($order->gateway_ref, 'paid');
-        app(\App\Services\Orders::class)->syncWithGateway($order);
+        app(Orders::class)->syncWithGateway($order);
         $m = $this->memberships()->current($u);
         $this->assertSame('active', $m->status);
         $this->get('/admin/memberships')->assertOk()->assertSee($u->email);
-        \Livewire\Livewire::test(\App\Filament\Resources\Memberships\Pages\ListMemberships::class)
+        Livewire::test(ListMemberships::class)
             ->callTableAction('end', $m, data: ['reason' => 'Asked by phone'])->assertHasNoTableActionErrors();
         $this->assertSame('cancelled', $m->refresh()->status);
     }

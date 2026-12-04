@@ -4,6 +4,9 @@ namespace App\Console\Commands;
 
 use App\Models\LedgerEntry;
 use App\Models\SpendLimit;
+use App\Services\Loyalty;
+use App\Services\Referrals;
+use App\Services\VaultCases;
 use App\Services\Wallet;
 use Illuminate\Console\Command;
 
@@ -34,9 +37,9 @@ class DailyHousekeeping extends Command
             ->distinct()->pluck('user_id')->each(function ($id) use ($wallet, &$expired) {
                 $expired += $wallet->expireBonus($id);
             });
-        $vouchers = app(\App\Services\Referrals::class)->expireVouchers();
-        app(\App\Services\VaultCases::class)->expire();
-        $loyalty = app(\App\Services\Loyalty::class);
+        $vouchers = app(Referrals::class)->expireVouchers();
+        app(VaultCases::class)->expire();
+        $loyalty = app(Loyalty::class);
         $birthdays = $loyalty->birthdays();
         $pointsExpired = $loyalty->expire();
         $this->info("limits applied {$applied}, bonus expired {$expired}p, vouchers expired {$vouchers}, birthday bonuses {$birthdays}, points expiries {$pointsExpired}");

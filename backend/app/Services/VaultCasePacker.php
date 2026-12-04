@@ -121,7 +121,7 @@ final class VaultCasePacker
     {
         $bundle = null;
         foreach (array_reverse($this->bundles->available($c, $room)) as $b) {
-            if ($b['paid'] * $c->price_pence <= $share) {
+            if ($share >= $b['paid'] * $c->price_pence) {
                 $bundle = $b;
                 break;
             }

@@ -44,6 +44,17 @@ return [
         'marketing_token' => env('META_MARKETING_TOKEN'),
     ],
 
+    // SOW 2.14 / 3.3: Google Ads spend for the marketing reports (Google Ads API, read only), when all are set.
+    'google_ads' => [
+        'customer_id' => env('GOOGLE_ADS_CUSTOMER_ID'),
+        'login_customer_id' => env('GOOGLE_ADS_LOGIN_CUSTOMER_ID'),
+        'developer_token' => env('GOOGLE_ADS_DEVELOPER_TOKEN'),
+        'client_id' => env('GOOGLE_ADS_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_ADS_CLIENT_SECRET'),
+        'refresh_token' => env('GOOGLE_ADS_REFRESH_TOKEN'),
+        'api_version' => env('GOOGLE_ADS_API_VERSION', 'v26'),
+    ],
+
     // SOW 3.3: the email and SMS marketing platforms (App\Services\MarketingSync).
     'marketing' => [
         'email_driver' => env('MARKETING_EMAIL_DRIVER', 'none'),
@@ -56,11 +67,29 @@ return [
         'sms_optout_secret' => env('SMS_OPTOUT_SECRET'),
     ],
 
+    // Amendment 7: the postal entry provider submits the references written on entries (POST /api/webhooks/postal).
+    'postal' => [
+        'provider_token' => env('POSTAL_PROVIDER_TOKEN'),
+    ],
+
     'cashflows' => [
         'driver' => env('CASHFLOWS_DRIVER', 'cashflows'), // 'fake' only for tests and local development
         'base_url' => env('CASHFLOWS_BASE_URL', env('CASHFLOWS_ENV') === 'production' ? 'https://gateway.cashflows.com' : 'https://gateway-int.cashflows.com'),
         'configuration_id' => env('CASHFLOWS_CONFIGURATION_ID'),
         'api_key' => env('CASHFLOWS_API_KEY'),
+    ],
+
+    // SOW 2.19: the AI pricing assistant (Claude). Only competition-level figures are sent.
+    'anthropic' => [
+        'key' => env('ANTHROPIC_API_KEY', ''),
+        'model' => env('ANTHROPIC_MODEL', 'claude-haiku-5-5'),
+        'url' => env('ANTHROPIC_URL', 'https://api.anthropic.com'),
+    ],
+
+    // Amendment 27: the monthly full export (App\Services\DataExport) goes to this disk, normally the Client's own bucket.
+    'data_export' => [
+        'disk' => env('DATA_EXPORT_DISK', 'client_export'),
+        'password' => env('DATA_EXPORT_PASSWORD'),
     ],
 
 ];

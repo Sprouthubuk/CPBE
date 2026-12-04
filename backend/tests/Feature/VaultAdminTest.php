@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Pages\VaultCaseReport;
 use App\Filament\Pages\SiteSettings;
+use App\Filament\Pages\VaultCaseReport;
 use App\Filament\Resources\Competitions\Pages\EditCompetition;
 use App\Filament\Resources\Referrals\Pages\ListReferrals;
 use App\Models\AdminAction;
@@ -12,6 +12,7 @@ use App\Models\Setting;
 use App\Models\Voucher;
 use App\Services\Settings;
 use Filament\Facades\Filament;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -43,8 +44,8 @@ class VaultAdminTest extends TestCase
     public function test_a_draw_can_be_left_out_of_boxes_and_its_margin_preview_shows_promo_tickets_against_the_cap(): void
     {
         Setting::put('feature_vault_case', '1');
-        \Illuminate\Support\Facades\Storage::fake('public');
-        \Illuminate\Support\Facades\Storage::disk('public')->put('competitions/x.webp', 'img');
+        Storage::fake('public');
+        Storage::disk('public')->put('competitions/x.webp', 'img');
         $c = $this->competition('draw', ['prize_cost_pence' => 10000, 'image' => 'competitions/x.webp']);
         $this->signInAdmin();
         Livewire::test(EditCompetition::class, ['record' => $c->id])->assertSee('Promo tickets: 0 of cap '.number_format(intdiv($c->max_tickets * 5, 100)))->assertSee('whole cap given away')

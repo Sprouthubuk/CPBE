@@ -60,6 +60,14 @@ To log envelopes, open **Competitions → Postal Entries**.
 - **In bulk:** use **Import envelopes (CSV)** with the columns `email,received_at`. Times are UK time, for example
   `21/11/2026 14:30`.
 
+- **By reference:** players get a reference for each competition on its page (for example `PE7K 3M9Q 2R`) to write
+  on their envelope. A CSV with `reference,received_at` (and an optional envelope `id`) matches them without an email.
+  The postal entry provider can also send them straight in (needs `POSTAL_PROVIDER_TOKEN`).
+
+- **Your provider's own file:** set its layout up once in **Postal File Formats** (which column holds the reference or
+  email, the date and time, its envelope id, the separator and any unusual date format). Then choose it under "File
+  layout" when importing. A repeated envelope id is never entered twice.
+
 Every envelope is recorded as entered or refused, with the reason.
 
 ## Players and wallets
@@ -92,12 +100,48 @@ printable page with everything about the order. Save it as a PDF from the browse
 
 ## Reports
 
-- **Business:** company, competitions, customers, marketing, operations, instant wins, promotions, programmes,
-  finance and cohorts. Each has Excel, CSV and print/PDF exports.
-- **Profit Planner:** model a competition before launch.
+- **Business:** company, competitions, finished competitions, customers, marketing, operations, instant wins,
+  promotions, programmes, finance and cohorts. Each has Excel, CSV and PDF exports, plus a printable page. Every
+  report shows when it was last updated.
+  - **Competitions:** live and upcoming, with pace against the saved plan, forecast profit against the plan, and the
+    tickets (or the price for the rest) needed to reach your target margin (Settings → AI Pricing Assistant).
+  - **Finished:** every competition that closed in the period, with revenue, prizes, fees, other costs, gross
+    profit, profit and margin, against its plan and against the average margin of earlier ones. Choose "All time" to
+    look back at any competition. The overview shows the best and worst three.
+- **Profit Planner:** model a competition before launch: break-even, profit at every sell-through, the price for a
+  20%, 30% or your own target margin, and the tickets or price for a target profit. Set the expected sell-through,
+  then **Save as plan** to the competition so the dashboard can track it. Load a live competition to try a different
+  price, prize or promotion (what-if).
 - **Reconciliation:** match orders against Cashflows settlements.
-- **Cost Entries:** costs the system can't see, including Google Ads spend.
-- **Alert Rules** and **Report Schedules:** email alerts and regular reports.
+- **Cost Entries:** costs the system can't see. Meta and Google Ads spend are imported every hour once their access is
+  set up; enter anything else (and costs for one competition) here.
+- **Alert Rules** and **Report Schedules:** email alerts and regular reports. Fraud alerts: declined card payments in
+  an hour, several accounts from one device, one card used by several accounts.
+- **Daily Totals** and **Journal** on Business Reports: daily figures and journal lines to import into accounting
+  software.
+- **Player Protection** (Players & Money): signs of harm the system has spotted (big spending, many top-ups, many
+  cards, back from a break, limit raised or reached). Review each one; put the account on hold if needed.
+
+## Launch Competitions
+
+The first 30 days (SOW 3.2) are in `backend/resources/launch/`. Once the prizes and dates are approved, run
+`php artisan platform:launch-plan resources/launch/launch-plan.csv --start=<launch date>` on the server. This creates every
+competition as an unpublished draft with its plan saved, and gives each instant win its prizes. `--dry-run` checks the
+file first. Add images and wording to each draft, then publish it.
+
+## Competitions: pricing, members and plain information
+
+- **Automatic Pricing & Offers:** rules that change the price, add "buy X get Y free" or hold tickets back, while their
+  dates and trigger match (time left, % sold, sales in the last 24 hours). The first matching rule wins. The maximum
+  tickets never change after publishing.
+- **Skill question:** switch it on per competition; it's off unless you do.
+- **Members only / member discount:** set on the competition and the membership tier. Postal entry stays open to all.
+- **How to watch / How winners are announced / Live stream link:** shown "At A Glance" on the page, with a "Watch The
+  Draw Live" button; empty uses the defaults in Settings. Once drawn, the winners and the draw record show on the page.
+- **Pricing Assistant** (Competitions): Claude checks live competitions (every hour by default) and suggests one change
+  to the price, bonus tickets or bundles, with the reason and the expected effect on profit. You can also ask about any
+  competition. **Approve** puts it live as a pricing rule at the top of the competition's rules (you choose the offer
+  name players see); **Reject** changes nothing. Only competition figures are sent, never anything about a player.
 
 ## Settings
 
@@ -109,3 +153,9 @@ Admins only.
 - Meta, Google and Weglot IDs.
 - Payment fees, revenue target and promotional budget.
 - Feature switches.
+- Player protection (Voluntary Code): the monthly credit card cap (at most £250) and the harm thresholds.
+- Data Export: a full copy of the database goes to your own storage on the 1st of each month; **Export All Data Now**
+  sends one at once.
+- **AI Pricing Assistant:** automatic checks on or off, how often, and the target margin used across the reports.
+- **API Tokens** and **Webhooks** (Site, an optional extra: switched on in Settings → API & Webhooks once bought): give your own tools read access to competitions, orders, players, postal
+  entries and daily totals, and send them events as they happen (see `docs/api.md`). A token is shown once.

@@ -11,6 +11,7 @@ use App\Models\Order;
 use App\Models\ReportSchedule;
 use App\Models\SettlementLine;
 use App\Models\User;
+use App\Notifications\AdminAlert;
 use App\Notifications\ReportSummary;
 use App\Services\ProfitPlanner;
 use App\Services\Reports;
@@ -157,9 +158,9 @@ class ReportsTest extends TestCase
         Notification::fake();
         AlertRule::query()->create(['kind' => 'marketing_cost_high', 'threshold' => 50]);
         $this->artisan('platform:reports')->assertSuccessful();
-        Notification::assertSentOnDemandTimes(\App\Notifications\AdminAlert::class, 1);
+        Notification::assertSentOnDemandTimes(AdminAlert::class, 1);
         $this->artisan('platform:reports')->assertSuccessful();
-        Notification::assertSentOnDemandTimes(\App\Notifications\AdminAlert::class, 1);
+        Notification::assertSentOnDemandTimes(AdminAlert::class, 1);
     }
 
     public function test_scheduled_reports_go_out_once_when_due(): void

@@ -3,10 +3,10 @@
 namespace App\Services;
 
 use App\Models\Competition;
-use App\Models\User;
-use App\Models\VaultCase;
 use App\Models\Order;
 use App\Models\OrderLine;
+use App\Models\User;
+use App\Models\VaultCase;
 use Sprouthub\Verity\Models\Competition as VerityCompetition;
 use Sprouthub\Verity\Models\EntryGroup;
 

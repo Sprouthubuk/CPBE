@@ -6,6 +6,7 @@ use App\Filament\Resources\PromoCodes\Pages\CreatePromoCode;
 use App\Filament\Resources\PromoCodes\Pages\EditPromoCode;
 use App\Filament\Resources\PromoCodes\Pages\ListPromoCodes;
 use App\Models\PromoCode;
+use App\Support\Roles;
 use BackedEnum;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DateTimePicker;
@@ -25,7 +26,7 @@ class PromoCodeResource extends Resource
     /** Admin roles (App\Support\Roles): the marketing area. */
     public static function canAccess(): bool
     {
-        return \App\Support\Roles::allows('marketing');
+        return Roles::allows('marketing');
     }
 
     protected static ?string $model = PromoCode::class;

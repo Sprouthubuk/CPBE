@@ -6,6 +6,7 @@ use App\Models\Competition;
 use App\Models\Order;
 use App\Models\PrizeClaim;
 use App\Models\User;
+use App\Notifications\AdminAlert;
 use App\Notifications\PrizeWon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -143,7 +144,7 @@ final class Fulfilment
     public function flag(Order $order, string $reason): void
     {
         if (! $order->needs_attention) {
-            DB::afterCommit(fn () => \App\Notifications\AdminAlert::send('Order '.$order->number.' needs attention', [$reason], '/admin/orders'));
+            DB::afterCommit(fn () => AdminAlert::send('Order '.$order->number.' needs attention', [$reason], '/admin/orders'));
         }
         $order->forceFill(['needs_attention' => true, 'attention_reason' => mb_substr(trim(($order->attention_reason ? $order->attention_reason.' ' : '').$reason), 0, 300)])->save();
     }

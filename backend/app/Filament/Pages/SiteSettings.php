@@ -4,11 +4,15 @@ namespace App\Filament\Pages;
 
 use App\Filament\Support\Money;
 use App\Models\AdminAction;
+use App\Models\MetaEvent;
 use App\Models\Setting;
+use App\Notifications\TestEmail;
+use App\Services\PricingAssistant;
+use App\Support\Roles;
 use BackedEnum;
 use Filament\Actions\Action;
-use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
@@ -20,13 +24,14 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\Artisan;
 
 class SiteSettings extends Page
 {
     /** Admin roles (App\Support\Roles): the settings area. */
     public static function canAccess(): bool
     {
-        return \App\Support\Roles::allows('settings');
+        return Roles::allows('settings');
     }
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCog6Tooth;
@@ -49,11 +54,13 @@ class SiteSettings extends Page
         'vault_case_hold_minutes', 'vault_case_share_of_sales_pct',
         'referral_reward_type', 'referral_reward_tickets', 'referral_reward_credit_pence', 'referral_min_purchase_pence', 'referral_monthly_cap',
         'referral_voucher_days', 'referral_clawback_days', 'referral_flag_after',
-        'payment_fee_bp', 'payment_fee_fixed_pence', 'monthly_revenue_target_pence', 'promo_budget_pct',
-        'google_gtm_id', 'google_ga4_id', 'google_ads_id', 'google_ads_purchase_label', 'weglot_api_key', 'announcement_text', 'announcement_link'];
+        'payment_fee_bp', 'payment_fee_fixed_pence', 'monthly_revenue_target_pence', 'promo_budget_pct', 'vat_pct',
+        'google_gtm_id', 'google_ga4_id', 'google_ads_id', 'google_ads_purchase_label', 'weglot_api_key', 'announcement_text', 'announcement_link',
+        'credit_card_monthly_cap_pence', 'draw_watch_default', 'winner_announce_default', 'harm_spend_30d_pence', 'harm_top_ups_24h', 'harm_cards_30d',
+        'pricing_assistant_every_hours', 'pricing_target_margin_pct', 'draw_stream_default'];
 
-    /** On/off switches: shown as toggles, saved as 1/0. Both start off. */
-    private const FLAGS = ['feature_vault_case', 'feature_referrals', 'require_skill_question'];
+    /** On/off switches: shown as toggles, saved as 1/0. The features start off; the Code 1.10 guard starts on. */
+    private const FLAGS = ['feature_vault_case', 'feature_referrals', 'code_instant_majority_guard', 'feature_platform_api', 'pricing_assistant_scheduled'];
 
     public function mount(): void
     {
@@ -71,10 +78,10 @@ class SiteSettings extends Page
     public static function metaStatus(): string
     {
         $token = (string) config('services.meta.capi_token') !== '' ? 'Access token is set on the server.' : 'No access token on the server yet (META_CAPI_TOKEN in Forge), so nothing is sent.';
-        $day = \App\Models\MetaEvent::query()->where('updated_at', '>=', now()->subDay());
+        $day = MetaEvent::query()->where('updated_at', '>=', now()->subDay());
         $sent = (clone $day)->where('status', 'sent')->count();
         $failed = (clone $day)->where('status', 'failed')->count();
-        $last = \App\Models\MetaEvent::query()->where('status', 'failed')->latest('updated_at')->value('last_error');
+        $last = MetaEvent::query()->where('status', 'failed')->latest('updated_at')->value('last_error');
 
         return "Sales, top ups and sign-ups are also sent to Meta from the server, for visitors who accepted cookies. {$token} Last 24 hours: {$sent} sent, {$failed} failed".($last ? " (last error: {$last})" : '').'.';
     }
@@ -136,28 +143,60 @@ class SiteSettings extends Page
         return $schema->components([
             Section::make('Announcement Bar')->description('The message at the top of every page (SOW 2.16). The free postal entry link always stays beside it. Featured competitions: tick Featured on a competition, or set the featured slug above.')
                 ->columns(2)->collapsible()->components([
-                    \Filament\Forms\Components\TextInput::make('announcement_text')->label('Message')->maxLength(120)->helperText('Empty: “Wins paid straight to your wallet”.'),
-                    \Filament\Forms\Components\TextInput::make('announcement_link')->label('Link (a page on this site, e.g. /competitions)')->maxLength(200)->regex('#^/(?!/)[A-Za-z0-9/_?=&.-]*$#'),
+                    TextInput::make('announcement_text')->label('Message')->maxLength(120)->helperText('Empty: “Wins paid straight to your wallet”.'),
+                    TextInput::make('announcement_link')->label('Link (a page on this site, e.g. /competitions)')->maxLength(200)->regex('#^/(?!/)[A-Za-z0-9/_?=&.-]*$#'),
                 ]),
             Section::make('Google and Translation')->description('Google tags load only after a visitor accepts cookies (SOW 3.3). The Weglot key turns on the language switcher (SOW 2.17).')
                 ->columns(2)->collapsible()->components([
-                    \Filament\Forms\Components\TextInput::make('google_gtm_id')->label('Google Tag Manager ID')->placeholder('GTM-XXXXXXX')->regex('/^GTM-[A-Z0-9]{4,12}$/'),
-                    \Filament\Forms\Components\TextInput::make('google_ga4_id')->label('Google Analytics 4 measurement ID')->placeholder('G-XXXXXXXXXX')->regex('/^G-[A-Z0-9]{4,20}$/'),
-                    \Filament\Forms\Components\TextInput::make('google_ads_id')->label('Google Ads conversion ID')->placeholder('AW-123456789')->regex('/^AW-\d{6,15}$/'),
-                    \Filament\Forms\Components\TextInput::make('google_ads_purchase_label')->label('Google Ads purchase conversion label')->regex('/^[A-Za-z0-9_-]{4,40}$/'),
-                    \Filament\Forms\Components\TextInput::make('weglot_api_key')->label('Weglot API key (language switcher)')->placeholder('wg_…')->regex('/^wg_[A-Za-z0-9]{10,64}$/'),
+                    TextInput::make('google_gtm_id')->label('Google Tag Manager ID')->placeholder('GTM-XXXXXXX')->regex('/^GTM-[A-Z0-9]{4,12}$/'),
+                    TextInput::make('google_ga4_id')->label('Google Analytics 4 measurement ID')->placeholder('G-XXXXXXXXXX')->regex('/^G-[A-Z0-9]{4,20}$/'),
+                    TextInput::make('google_ads_id')->label('Google Ads conversion ID')->placeholder('AW-123456789')->regex('/^AW-\d{6,15}$/'),
+                    TextInput::make('google_ads_purchase_label')->label('Google Ads purchase conversion label')->regex('/^[A-Za-z0-9_-]{4,40}$/'),
+                    TextInput::make('weglot_api_key')->label('Weglot API key (language switcher)')->placeholder('wg_…')->regex('/^wg_[A-Za-z0-9]{10,64}$/'),
                 ]),
             Section::make('Reports')->description('Used by the Business Dashboard and the alerts (SOW 2.14).')->columns(2)->collapsible()->components([
-                \Filament\Forms\Components\TextInput::make('payment_fee_bp')->label('Card fee (basis points: 200 = 2%)')->integer()->minValue(0)->maxValue(1000),
-                \Filament\Forms\Components\TextInput::make('payment_fee_fixed_pence')->label('Card fee per payment (pence)')->integer()->minValue(0)->maxValue(500),
+                TextInput::make('payment_fee_bp')->label('Card fee (basis points: 200 = 2%)')->integer()->minValue(0)->maxValue(1000),
+                TextInput::make('payment_fee_fixed_pence')->label('Card fee per payment (pence)')->integer()->minValue(0)->maxValue(500),
                 Money::input('monthly_revenue_target_pence', 'Monthly sales target'),
-                \Filament\Forms\Components\TextInput::make('promo_budget_pct')->label('Promotional budget (% of revenue)')->integer()->minValue(0)->maxValue(100)
+                TextInput::make('promo_budget_pct')->label('Promotional budget (% of revenue)')->integer()->minValue(0)->maxValue(100)
                     ->helperText('E.g. 15 to 20. 0 for none.'),
-                \Filament\Forms\Components\Toggle::make('require_skill_question')->label('Every competition needs a skill question to publish (SOW 2.2)'),
+                TextInput::make('vat_pct')->label('VAT included in prices (%)')->integer()->minValue(0)->maxValue(30)
+                    ->helperText('0 unless the business is VAT registered and owes VAT on entries: ask your accountant.'),
             ]),
+            Section::make('On Every Competition')->description('Amendment 8: how to watch the draw and how the winner is announced, unless a competition sets its own.')->columns(1)->collapsible()->components([
+                TextInput::make('draw_watch_default')->label('How to watch the draw')->maxLength(200),
+                TextInput::make('draw_stream_default')->label('Live stream link (https)')->url()->startsWith(['https://'])->maxLength(300)
+                    ->helperText('Where draws are streamed, e.g. your Facebook page\'s live videos. Shown as "Watch Live" on every live draw.'),
+                TextInput::make('winner_announce_default')->label('How the winner is announced')->maxLength(200),
+            ]),
+            Section::make('Player Protection (Voluntary Code)')->description('Amendment 11. Credit cards: never for instant wins, top-ups or memberships, and no more than this a month on draws (the Code says £250). Harm indicators raise a flag in Player Protection for a person to review.')
+                ->columns(2)->collapsible()->components([
+                    Money::input('credit_card_monthly_cap_pence', 'Credit card limit a month (draws)')->helperText('At most £250.00 under the Code.')
+                        ->rules([fn () => fn ($a, $v, $fail) => Money::toPence((string) $v) > 25000 ? $fail('The Code allows at most £250 a month.') : null]),
+                    Money::input('harm_spend_30d_pence', 'Flag spending over, in 30 days'),
+                    TextInput::make('harm_top_ups_24h')->label('Flag this many top-ups in 24 hours')->integer()->minValue(2)->maxValue(50),
+                    Toggle::make('code_instant_majority_guard')->label('Refuse to publish an instant win that would make instant wins the majority (Code 1.10)')->columnSpanFull(),
+                    TextInput::make('harm_cards_30d')->label('Flag this many different cards in 30 days')->integer()->minValue(2)->maxValue(20),
+                ]),
             Section::make('Sales')->components([
                 Text::make($open ? 'Sales are OPEN: players can buy, top up and enter.' : 'Sales are CLOSED: the site shows “Entries open soon”. Competitions, prizes and the free postal route stay visible.'),
                 Actions::make([$this->salesAction()]),
+            ]),
+            Section::make('AI Pricing Assistant')->description(fn () => PricingAssistant::configured()
+                ? 'Claude checks live competitions and suggests price, bonus and bundle changes in Competitions → Pricing Assistant. Nothing changes until you approve it.'
+                : 'Waiting for its API key (ANTHROPIC_API_KEY on the server).')->columns(3)->collapsible()->components([
+                    Toggle::make('pricing_assistant_scheduled')->label('Check live competitions automatically'),
+                    TextInput::make('pricing_assistant_every_hours')->label('Every (hours)')->integer()->minValue(1)->maxValue(24)->required(),
+                    TextInput::make('pricing_target_margin_pct')->label('Target margin (%)')->integer()->minValue(0)->maxValue(90)->required()
+                        ->helperText('Used by the assistant and the target figures in the reports.'),
+                ]),
+            Section::make('API & Webhooks')->description('The read-only API and webhooks for your own tools (SOW section 3.3). An optional extra: switched off until it is added to your agreement.')->collapsible()->components([
+                Toggle::make('feature_platform_api')->label('API and webhooks on')
+                    ->helperText('Turns on /api/v1 and webhook sending, and shows API Tokens and Webhooks under Site.'),
+            ]),
+            Section::make('Data Export')->description('A full copy of the database goes to your own storage on the 1st of every month (amendment 27). Passwords and sign-in secrets are left out.')->components([
+                Text::make(fn () => ($last = Setting::get('data_export_last')) ? 'Last export: '.$last : 'No export yet.'),
+                Actions::make([$this->exportAction()]),
             ]),
             Section::make('Email')->components([
                 Text::make(fn () => 'Sending through '.config('mail.default').(config('mail.default') === 'smtp' ? ' ('.config('mail.mailers.smtp.host').':'.config('mail.mailers.smtp.port').')' : '').' from '.config('mail.from.address').'.'),
@@ -180,6 +219,17 @@ class SiteSettings extends Page
             });
     }
 
+    public function exportAction(): Action
+    {
+        return Action::make('exportData')->label('Export All Data Now')->color('gray')->requiresConfirmation()
+            ->modalDescription('Sends a full copy of the database to your export storage. It runs in the background and can take a few minutes.')
+            ->action(function () {
+                dispatch(fn () => Artisan::call('platform:export-data'));
+                AdminAction::record(auth()->user(), 'data.export_requested', null, null);
+                Notification::make()->success()->title('Export started')->body('It will show as the last export here when it is done.')->send();
+            });
+    }
+
     public function testEmailAction(): Action
     {
         return Action::make('testEmail')->label('Send test email')->color('gray')
@@ -194,7 +244,7 @@ class SiteSettings extends Page
                 }
                 try {
                     // The real design (Brand Name mail theme), sent now rather than queued, so a failure shows here.
-                    \Illuminate\Support\Facades\Notification::route('mail', $data['to'])->notifyNow(new \App\Notifications\TestEmail);
+                    \Illuminate\Support\Facades\Notification::route('mail', $data['to'])->notifyNow(new TestEmail);
                 } catch (\Throwable $e) {
                     AdminAction::record(auth()->user(), 'email.test_failed', null, null, ['mailer' => $mailer]);
                     Notification::make()->danger()->title('The email was not sent')->body(mb_substr($e->getMessage(), 0, 500))->persistent()->send();

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, it, expect } from "vitest";
 // or without a label, images with no size/alt or broken, and pages without exactly one h1.
 // Writes what it found and page weights to $AUDIT_DIR (default /tmp/cp-audit).
 const OUT = process.env.AUDIT_DIR ?? "/tmp/cp-audit";
-import { chromium, type Page, type BrowserContext } from "playwright";
+import { chromium, type BrowserContext } from "playwright";
 import fs from "node:fs";
 import { startSite } from "../e2e/harness";
 
@@ -37,7 +37,8 @@ async function audit(ctx: BrowserContext, base: string, path: string, width: num
     // Tap targets: buttons and standalone links (not links inside running text).
     for (const e of touch ? document.querySelectorAll("button, a[href], [role=button], select, summary") : []) {
       if (!visible(e) || e.classList.contains("skip")) continue;
-      if (e.tagName === "A" && e.closest("p, li.txt, .hint, small, figcaption, td, .notice span, .legal") && !e.classList.contains("tap") && !e.classList.contains("btn")) continue;
+      // A link inside running text (a sentence in a paragraph, table cell or definition) wraps with the line, like p.
+      if (e.tagName === "A" && e.closest("p, li.txt, .hint, small, figcaption, td, dd, .notice span, .legal") && !e.classList.contains("tap") && !e.classList.contains("btn")) continue;
       const b = e.getBoundingClientRect();
       if (b.height < 39.5 || b.width < 39.5) out.push({ kind: "small-tap", detail: `${Math.round(b.width)}x${Math.round(b.height)} "${label(e)}"` });
     }
@@ -59,7 +60,8 @@ async function audit(ctx: BrowserContext, base: string, path: string, width: num
     const res = performance.getEntriesByType("resource") as PerformanceResourceTiming[];
     const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
     const kb = (xs: PerformanceResourceTiming[]) => Math.round(xs.reduce((s, x) => s + (x.transferSize || x.encodedBodySize || 0), 0) / 1024);
-    const links = [...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href")!).filter((h) => h.startsWith("/") && !h.startsWith("//"));
+    // Download links (the draw record JSON) are files, not pages.
+    const links = [...document.querySelectorAll("a[href]:not([download])")].map((a) => a.getAttribute("href")!).filter((h) => h.startsWith("/") && !h.startsWith("//"));
     return { out, links, kb: kb(res) + Math.round((nav?.transferSize ?? 0) / 1024), jsKb: kb(res.filter((x) => /\.m?js(\?|$)/.test(x.name))), imgKb: kb(res.filter((x) => x.initiatorType === "img" || /\.(webp|png|jpe?g|avif|svg)(\?|$)/.test(x.name))), requests: res.length };
   }, touch);
   let r: Awaited<ReturnType<typeof run>>;

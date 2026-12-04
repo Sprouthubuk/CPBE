@@ -8,5 +8,4 @@ use Filament\Resources\Pages\CreateRecord;
 class CreateBundleTier extends CreateRecord
 {
     protected static string $resource = BundleTierResource::class;
-
 }

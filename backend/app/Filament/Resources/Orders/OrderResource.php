@@ -5,11 +5,17 @@ namespace App\Filament\Resources\Orders;
 use App\Filament\Resources\Orders\Pages\ListOrders;
 use App\Filament\Support\Money;
 use App\Models\AdminAction;
+use App\Models\Dispute;
 use App\Models\Order;
+use App\Services\Disputes;
 use App\Services\Orders;
+use App\Support\Roles;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
@@ -26,7 +32,7 @@ class OrderResource extends Resource
     /** Admin roles (App\Support\Roles): the orders area. */
     public static function canAccess(): bool
     {
-        return \App\Support\Roles::allows('orders');
+        return Roles::allows('orders');
     }
 
     protected static ?string $model = Order::class;
@@ -83,20 +89,20 @@ class OrderResource extends Resource
                         Notification::make()->title('Order is '.$o->status)->send();
                     }),
                 Action::make('dispute')->label('Log a dispute')->icon(Heroicon::OutlinedShieldExclamation)->color('danger')
-                    ->visible(fn (Order $o) => $o->status === 'paid' && $o->card_pence > 0 && \App\Support\Roles::allows('finance'))
+                    ->visible(fn (Order $o) => $o->status === 'paid' && $o->card_pence > 0 && Roles::allows('finance'))
                     ->schema([
-                        \Filament\Forms\Components\Select::make('kind')->options(\App\Models\Dispute::KINDS)->default('chargeback')->required(),
-                        \Filament\Forms\Components\TextInput::make('reference')->label('Provider case reference')->maxLength(80),
-                        \App\Filament\Support\Money::input('amount_pence', 'Amount')->default(fn (Order $o) => $o->card_pence)->required(),
-                        \Filament\Forms\Components\TextInput::make('reason')->label('Reason given')->required()->maxLength(200),
-                        \Filament\Forms\Components\DatePicker::make('respond_by')->label('Respond by'),
+                        Select::make('kind')->options(Dispute::KINDS)->default('chargeback')->required(),
+                        TextInput::make('reference')->label('Provider case reference')->maxLength(80),
+                        Money::input('amount_pence', 'Amount')->default(fn (Order $o) => $o->card_pence)->required(),
+                        TextInput::make('reason')->label('Reason given')->required()->maxLength(200),
+                        DatePicker::make('respond_by')->label('Respond by'),
                     ])
                     ->action(function (Order $o, array $data) {
-                        app(\App\Services\Disputes::class)->log(auth()->user(), $o, $data);
+                        app(Disputes::class)->log(auth()->user(), $o, $data);
                         Notification::make()->success()->title('Dispute logged')->body('Open Disputes for its evidence pack.')->send();
                     }),
                 Action::make('evidence')->label('Evidence pack')->icon(Heroicon::OutlinedDocumentText)
-                    ->visible(fn (Order $o) => $o->status !== 'created' && \App\Support\Roles::allows('finance'))
+                    ->visible(fn (Order $o) => $o->status !== 'created' && Roles::allows('finance'))
                     ->url(fn (Order $o) => route('admin.evidence', $o->number))->openUrlInNewTab(),
                 Action::make('resolve')->label('Mark handled')->icon(Heroicon::OutlinedCheck)->color('success')
                     ->visible(fn (Order $o) => $o->needs_attention)

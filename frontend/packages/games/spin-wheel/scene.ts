@@ -1,5 +1,5 @@
 import gsap from "gsap";
-import { Container, Graphics, Sprite, Text, type FederatedPointerEvent, type Ticker } from "pixi.js";
+import { Container, Graphics, Text, type FederatedPointerEvent, type Ticker } from "pixi.js";
 import type { GameScene, ShellContext } from "../shell/Shell";
 import { fitPlayfield, glowSprite, prizePlate, showPlate } from "../shared/kit";
 import { glowTexture } from "../shared/textures";

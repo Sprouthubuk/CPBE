@@ -53,7 +53,7 @@ function CaseArt({ open, lines, label }: { open: boolean; lines: { title: string
   );
 }
 
-export default function VaultCaseBuilder({ chipsPence, minPence, maxPence, bonusPct, available = true }: { chipsPence: number[]; minPence: number; maxPence: number; bonusPct: number; available?: boolean }) {
+export default function VaultCaseBuilder({ chipsPence, minPence, maxPence, available = true }: { chipsPence: number[]; minPence: number; maxPence: number; bonusPct: number; available?: boolean }) {
   const [budget, setBudget] = useState(chipsPence[1] ?? chipsPence[0] ?? minPence);
   const [mode, setMode] = useState<VaultCaseMode>("surprise");
   const [box, setBox] = useState<VaultCase | null>(null);

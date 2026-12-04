@@ -6,6 +6,7 @@ use App\Filament\Resources\IdChecks\Pages\ListIdChecks;
 use App\Models\AdminAction;
 use App\Models\IdCheck;
 use App\Notifications\IdCheckResult;
+use App\Support\Roles;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
@@ -27,7 +28,7 @@ class IdCheckResource extends Resource
     /** Admin roles (App\Support\Roles): the verification area. */
     public static function canAccess(): bool
     {
-        return \App\Support\Roles::allows('verification');
+        return Roles::allows('verification');
     }
 
     protected static ?string $model = IdCheck::class;

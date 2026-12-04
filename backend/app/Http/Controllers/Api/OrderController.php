@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Tracking\MetaEvents;
 use App\Http\Controllers\Controller;
 use App\Http\Presenters\AccountPresenter;
 use App\Models\Order;
@@ -10,9 +9,11 @@ use App\Models\User;
 use App\Payments\CashflowsGateway;
 use App\Payments\GatewayAnswer;
 use App\Payments\PaymentGateway;
+use App\Services\Conversion;
 use App\Services\Orders;
 use App\Services\Pricing;
 use App\Services\Reveal;
+use App\Tracking\MetaEvents;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -114,7 +115,7 @@ class OrderController extends Controller
             'lines.*.bundleId' => ['sometimes', 'nullable', 'integer', 'min:1'],
             'lines.*.boxId' => ['sometimes', 'nullable', 'string', 'max:40', 'regex:/^[a-z0-9]+$/'],
             'lines.*.skillAnswer' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:9'],
-            'lines.*.via' => ['sometimes', 'nullable', 'in:'.implode(',', \App\Services\Conversion::VIA)],
+            'lines.*.via' => ['sometimes', 'nullable', 'in:'.implode(',', Conversion::VIA)],
             'promoCode' => ['sometimes', 'nullable', 'string', 'max:32'],
         ]);
     }

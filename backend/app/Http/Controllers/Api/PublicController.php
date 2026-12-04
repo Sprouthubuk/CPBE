@@ -6,17 +6,22 @@ use App\Http\Controllers\Controller;
 use App\Http\Presenters\CompetitionPresenter;
 use App\Models\Competition;
 use App\Models\ContactMessage;
+use App\Models\LoyaltyProgramme;
+use App\Models\MembershipTier;
 use App\Models\Page;
 use App\Models\Setting;
 use App\Models\User;
+use App\Models\WinnerMedia;
 use App\Services\Bundles;
 use App\Services\CompetitionState;
 use App\Services\Fulfilment;
-use App\Services\VaultCasePacker;
+use App\Services\PriceRules;
 use App\Services\Settings;
+use App\Services\VaultCasePacker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -42,7 +47,9 @@ class PublicController extends Controller
 
     private function present(): CompetitionPresenter
     {
-        return new CompetitionPresenter($this->state(), new Bundles($this->state()));
+        $rules = new PriceRules($this->state());
+
+        return new CompetitionPresenter($this->state(), new Bundles($this->state(), $rules), $rules);
     }
 
     public function site(): JsonResponse
@@ -66,7 +73,7 @@ class PublicController extends Controller
                 'bonusPct' => Settings::bounded('vault_case_bonus_pct', 0, 100),
             ] : null,
             // Loyalty (SOW 2.11): true while any programme is switched on.
-            'loyalty' => \App\Models\LoyaltyProgramme::query()->active()->exists(),
+            'loyalty' => LoyaltyProgramme::query()->active()->exists(),
             // SOW 2.16: the announcement bar. Links stay on this site (a path), never elsewhere.
             'announcement' => trim((string) Setting::get('announcement_text')) !== '' ? ['text' => mb_substr(trim((string) Setting::get('announcement_text')), 0, 120),
                 'link' => preg_match('#^/(?!/)[A-Za-z0-9/_?=&.-]*$#', (string) Setting::get('announcement_link')) ? Setting::get('announcement_link') : null] : null,
@@ -75,7 +82,7 @@ class PublicController extends Controller
             // SOW 2.17: the language switcher (Weglot), when its key is set.
             'translation' => preg_match('/^wg_[A-Za-z0-9]{10,64}$/', (string) Setting::get('weglot_api_key')) ? ['weglotKey' => Setting::get('weglot_api_key')] : null,
             // Memberships (SOW 2.12): true while any tier is open to join.
-            'memberships' => \App\Models\MembershipTier::query()->where('active', true)->exists(),
+            'memberships' => MembershipTier::query()->where('active', true)->exists(),
             'referrals' => Settings::referralsOn() ? [
                 'rewardType' => Setting::get('referral_reward_type') === 'credit' ? 'credit' : 'tickets',
                 'rewardTickets' => Settings::bounded('referral_reward_tickets', 1, 1000),
@@ -97,7 +104,7 @@ class PublicController extends Controller
 
     public function competitions(Request $r): JsonResponse
     {
-        $list = Competition::query()->published()->with(['prizes', 'bundleTiers'])->where('closes_at', '>', now()->subDays(1))
+        $list = Competition::query()->published()->with(['prizes', 'bundleTiers', 'priceRules'])->where('closes_at', '>', now()->subDays(1))
             ->when(in_array($r->query('type'), ['instant', 'draw'], true), fn ($q) => $q->where('type', $r->query('type')))
             ->orderByDesc('featured')->orderBy('closes_at')->limit(200)->get()
             ->filter(fn (Competition $c) => in_array($this->state()->status($c), ['live', 'sold_out'], true))
@@ -108,7 +115,7 @@ class PublicController extends Controller
 
     public function competition(Request $r, string $slug): JsonResponse
     {
-        $c = Competition::query()->published()->with(['prizes', 'bundleTiers'])->where('slug', $slug)->firstOrFail();
+        $c = Competition::query()->published()->with(['prizes', 'bundleTiers', 'priceRules'])->where('slug', $slug)->firstOrFail();
 
         return response()->json($this->present()->detail($c, $r->user()));
     }
@@ -142,7 +149,7 @@ class PublicController extends Controller
     {
         $hosts = Competition::query()->published()->get(['id', 'verity_ref', 'title'])->keyBy('verity_ref');
         $rows = Winner::query()->where('type', 'main')->where('status', 'active')->with(['competition', 'entry'])->orderByDesc('id')->limit(100)->get();
-        $media = \App\Models\WinnerMedia::forWinners($rows->pluck('id')->all());
+        $media = WinnerMedia::forWinners($rows->pluck('id')->all());
 
         return response()->json(['data' => $rows->map(fn (Winner $w) => [
             'id' => (string) $w->id, 'name' => $this->publicName($w->owner_ref), 'prizeName' => $w->prize_name,
@@ -309,7 +316,7 @@ class PublicController extends Controller
     }
 
     /** Group ids among $ids that are paid wins their player hasn't seen yet (see seenOnly). @return array<int, true> */
-    private function unseenGroups(\Illuminate\Support\Collection $ids): array
+    private function unseenGroups(Collection $ids): array
     {
         $ids = $ids->filter()->unique()->values();
 
@@ -330,7 +337,7 @@ class PublicController extends Controller
      *
      * @return array<string, string>
      */
-    private function names(\Illuminate\Support\Collection $ownerRefs): array
+    private function names(Collection $ownerRefs): array
     {
         $ids = $ownerRefs->unique()->mapWithKeys(fn ($ref) => [$ref => Fulfilment::userIdFromOwner((string) $ref)])->filter();
         $users = $ids->isEmpty() ? collect() : User::query()->whereIn('id', $ids->values())->whereNull('closed_at')->get(['id', 'first_name', 'last_name', 'name_hidden'])->keyBy('id');

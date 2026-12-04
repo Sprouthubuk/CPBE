@@ -2,8 +2,8 @@
 
 namespace App\Http\Presenters;
 
-use App\Tracking\MetaEvents;
 use App\Models\Competition;
+use App\Models\IdCheck;
 use App\Models\LedgerEntry;
 use App\Models\Order;
 use App\Models\OrderLine;
@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\CompetitionState;
 use App\Services\PlayCheck;
 use App\Services\Wallet;
+use App\Tracking\MetaEvents;
 use Sprouthub\Verity\Models\Winner;
 
 /** Me, WalletTransaction, TicketGroup, OrderView, Limits. */
@@ -57,6 +58,8 @@ final class AccountPresenter
                 'spentThisWeekPence' => $this->check->paidInSince($u, now()->subDays(7)),
             ],
             'playBlock' => $this->check->block($u),
+            // Voluntary Code 1.4: offer a monthly spend limit before the next paid entry (checkout refuses with limits_prompt).
+            'limitsPrompt' => $u->limits_prompted_at === null && Order::query()->where('user_id', $u->id)->where('status', 'paid')->where('total_pence', '>', 0)->exists(),
         ];
     }
 
@@ -234,12 +237,12 @@ final class AccountPresenter
     }
 
     /** Where the player's ID check stands: verified, pending (we're looking), rejected (send again) or needed. */
-    private function idCheck(\App\Models\User $u): array
+    private function idCheck(User $u): array
     {
         if ($u->id_verified_at) {
             return ['idCheck' => 'verified', 'idCheckNote' => null];
         }
-        $last = \App\Models\IdCheck::query()->where('user_id', $u->id)->latest()->first();
+        $last = IdCheck::query()->where('user_id', $u->id)->latest()->first();
 
         return match ($last?->status) {
             'pending' => ['idCheck' => 'pending', 'idCheckNote' => null],

@@ -4,10 +4,11 @@ namespace App\Filament\Pages;
 
 use App\Filament\Support\Money;
 use App\Models\Competition;
-use App\Models\VaultCase;
 use App\Models\OrderLine;
+use App\Models\VaultCase;
 use App\Services\CompetitionState;
 use App\Services\Settings;
+use App\Support\Roles;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -21,7 +22,7 @@ class VaultCaseReport extends Page
     /** Admin roles (App\Support\Roles): the reports area. */
     public static function canAccess(): bool
     {
-        return \App\Support\Roles::allows('reports');
+        return Roles::allows('reports');
     }
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedGift;
@@ -70,5 +71,11 @@ class VaultCaseReport extends Page
 
             return ['title' => $c->title, 'boxTickets' => (int) $l->tickets, 'bonus' => (int) $l->bonus, 'sold' => $state->sold($c), 'share' => $share.'%', 'warn' => $share > $limit];
         })->sortByDesc('boxTickets')->values()->all();
+    }
+
+    /** SOW 2.14: every report says when its figures were worked out. */
+    public function getSubheading(): ?string
+    {
+        return 'Last updated '.now('Europe/London')->format('j M Y, H:i').' UK time.';
     }
 }

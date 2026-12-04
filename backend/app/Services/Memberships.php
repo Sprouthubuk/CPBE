@@ -9,7 +9,6 @@ use App\Models\MembershipTier;
 use App\Models\Order;
 use App\Models\User;
 use App\Models\Voucher;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -275,7 +274,7 @@ class Memberships
         $user = $m->user;
         try {
             $b = $this->wallet->balances($user);
-            if ($m->pay_with === 'wallet' && $b['deposit'] + $b['winnings'] >= $tier->price_pence) {
+            if ($m->pay_with === 'wallet' && $tier->price_pence <= $b['deposit'] + $b['winnings']) {
                 $this->orders->membershipPayment($user, $m, $tier, $tier->price_pence, 'renewal', 'wallet');
 
                 return true;
@@ -339,7 +338,7 @@ class Memberships
             throw new RefusedException('Choose card or wallet.', 'membership_pay_with');
         }
         $b = $this->wallet->balances($user);
-        if ($payWith === 'wallet' && $b['deposit'] + $b['winnings'] < $pence) {
+        if ($payWith === 'wallet' && $pence > $b['deposit'] + $b['winnings']) {
             throw new RefusedException('Your wallet’s cash balance doesn’t cover this. Bonus credit can’t be used for memberships.', 'not_enough_wallet');
         }
     }

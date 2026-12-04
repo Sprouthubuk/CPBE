@@ -3,8 +3,15 @@
 namespace App\Filament\Resources\Competitions\Pages;
 
 use App\Filament\Resources\Competitions\CompetitionResource;
+use App\Models\AdminAction;
+use App\Support\PrizeTable;
+use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
+use Filament\Forms\Components\FileUpload;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\Storage;
 
 class EditCompetition extends EditRecord
 {
@@ -43,22 +50,22 @@ class EditCompetition extends EditRecord
             CompetitionResource::publishAction(),
             CompetitionResource::openNowAction(),
             CompetitionResource::previewGameAction(),
-            \Filament\Actions\Action::make('importPrizes')->label('Import prizes (CSV)')->icon(\Filament\Support\Icons\Heroicon::OutlinedArrowUpTray)
+            Action::make('importPrizes')->label('Import prizes (CSV)')->icon(Heroicon::OutlinedArrowUpTray)
                 ->visible(fn () => $this->record->verity_ref === null && $this->record->isInstant())
                 ->modalDescription('Replaces the instant-win prizes with the file: columns name, value (pounds), type (site_credit, cash or physical) and quantity. Which tickets win is still decided by Verity at publish.')
-                ->schema([\Filament\Forms\Components\FileUpload::make('file')->label('CSV file')->disk('local')->directory('imports')->visibility('private')
+                ->schema([FileUpload::make('file')->label('CSV file')->disk('local')->directory('imports')->visibility('private')
                     ->acceptedFileTypes(['text/csv', 'text/plain', 'application/vnd.ms-excel'])->maxSize(512)->required()])
                 ->action(function (array $data) {
-                    $disk = \Illuminate\Support\Facades\Storage::disk('local');
+                    $disk = Storage::disk('local');
                     $path = is_array($data['file']) ? reset($data['file']) : $data['file'];
                     try {
-                        $prizes = \App\Support\PrizeTable::parse((string) $disk->get($path));
-                        \App\Support\PrizeTable::replace($this->record, $prizes);
-                        \App\Models\AdminAction::record(auth()->user(), 'competition.prizes_imported', (string) $this->record->id, null, ['prizes' => count($prizes)]);
-                        \Filament\Notifications\Notification::make()->success()->title(count($prizes).(count($prizes) === 1 ? ' prize' : ' prizes').' imported')->send();
+                        $prizes = PrizeTable::parse((string) $disk->get($path));
+                        PrizeTable::replace($this->record, $prizes);
+                        AdminAction::record(auth()->user(), 'competition.prizes_imported', (string) $this->record->id, null, ['prizes' => count($prizes)]);
+                        Notification::make()->success()->title(count($prizes).(count($prizes) === 1 ? ' prize' : ' prizes').' imported')->send();
                         $this->redirect(CompetitionResource::getUrl('edit', ['record' => $this->record]));
                     } catch (\InvalidArgumentException $e) {
-                        \Filament\Notifications\Notification::make()->danger()->title('Not imported')->body($e->getMessage())->send();
+                        Notification::make()->danger()->title('Not imported')->body($e->getMessage())->send();
                     } finally {
                         $disk->delete($path);
                     }

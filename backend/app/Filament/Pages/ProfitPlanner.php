@@ -2,11 +2,13 @@
 
 namespace App\Filament\Pages;
 
+use App\Models\AdminAction;
 use App\Models\Competition;
 use App\Models\Setting;
 use App\Services\ProfitPlanner as Planner;
 use App\Support\Roles;
 use BackedEnum;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 
@@ -33,9 +35,33 @@ class ProfitPlanner extends Page
 
     public ?string $load = null;
 
+    /** The competition a plan is saved to. */
+    public ?string $planFor = null;
+
+    /**
+     * SOW 2.14: save an option as the plan for a competition, so the Business Dashboard can show live performance
+     * against it and the finished review can compare the result. Saving again replaces it, logged each time.
+     */
+    public function savePlan(int $i): void
+    {
+        $c = $this->planFor ? Competition::query()->find($this->planFor) : null;
+        if (! $c || ! isset($this->options[$i])) {
+            Notification::make()->warning()->title('Choose the competition to save the plan to first.')->send();
+
+            return;
+        }
+        $in = self::toModel($this->options[$i]);
+        $r = Planner::model($in);
+        $c->forceFill(['plan' => ['option' => (string) ($this->options[$i]['name'] ?? 'Option'), 'inputs' => $in, 'expectedSellPct' => $r['expected']['pct'],
+            'expectedSold' => $r['expected']['sold'], 'expectedRevenue' => $r['expected']['revenue'], 'expectedProfit' => $r['expected']['profit'],
+            'savedAt' => now()->toIso8601ZuluString(), 'savedBy' => auth()->id()]])->save();
+        AdminAction::record(auth()->user(), 'competition.plan_saved', (string) $c->id, null, ['option' => $this->options[$i]['name'] ?? null, 'expectedProfit' => $r['expected']['profit']]);
+        Notification::make()->success()->title('Saved as the plan for '.$c->title)->send();
+    }
+
     public function mount(): void
     {
-        $base = self::toForm(Planner::DEFAULTS + ['feeBp' => Setting::int('payment_fee_bp') ?: 200, 'feeFixed' => Setting::int('payment_fee_fixed_pence') ?: 20]);
+        $base = self::toForm(['targetMarginPct' => Setting::int('pricing_target_margin_pct') ?: 30] + Planner::DEFAULTS + ['feeBp' => Setting::int('payment_fee_bp') ?: 200, 'feeFixed' => Setting::int('payment_fee_fixed_pence') ?: 20]);
         $this->options = [['name' => 'Option A'] + $base, ['name' => 'Option B', 'ticketPrice' => '1.49', 'maxTickets' => 1500] + $base];
     }
 
@@ -63,6 +89,11 @@ class ProfitPlanner extends Page
         $prize = $c->isInstant() ? (int) $c->prizes->sum(fn ($p) => $p->value_pence * $p->quantity) : (int) ($c->prize_cost_pence ?? $c->end_prize_value_pence ?? 0);
         $this->options[0] = array_merge($this->options[0], ['name' => $c->title, 'prizeCost' => number_format($prize / 100, 2, '.', ''),
             'ticketPrice' => number_format($c->price_pence / 100, 2, '.', ''), 'maxTickets' => $c->max_tickets]);
+        // A saved plan comes back with all its inputs, so the what-if starts from the plan.
+        if (is_array($c->plan['inputs'] ?? null)) {
+            $this->options[0] = array_merge($this->options[0], self::toForm($c->plan['inputs'] + Planner::DEFAULTS));
+        }
+        $this->planFor = (string) $c->id;
     }
 
     /** @return list<array<string, mixed>> */
@@ -81,7 +112,10 @@ class ProfitPlanner extends Page
         return ['prizeCost' => number_format($m['prizeCost'] / 100, 2, '.', ''), 'ticketPrice' => number_format($m['ticketPrice'] / 100, 2, '.', ''),
             'maxTickets' => $m['maxTickets'], 'freeSharePct' => $m['freeSharePct'], 'promoSharePct' => $m['promoSharePct'], 'discountPct' => $m['discountPct'],
             'marketing' => number_format($m['marketing'] / 100, 2, '.', ''), 'vatPct' => $m['vatPct'], 'feePct' => number_format($m['feeBp'] / 100, 2, '.', ''),
-            'feeFixed' => number_format($m['feeFixed'] / 100, 2, '.', ''), 'avgOrder' => number_format($m['avgOrder'] / 100, 2, '.', '')];
+            'feeFixed' => number_format($m['feeFixed'] / 100, 2, '.', ''), 'avgOrder' => number_format($m['avgOrder'] / 100, 2, '.', ''),
+            'guaranteedPrizes' => number_format($m['guaranteedPrizes'] / 100, 2, '.', ''), 'cashAltValue' => number_format($m['cashAltValue'] / 100, 2, '.', ''),
+            'cashAltSharePct' => $m['cashAltSharePct'], 'expectedSellPct' => $m['expectedSellPct'], 'targetMarginPct' => $m['targetMarginPct'],
+            'targetProfit' => number_format($m['targetProfit'] / 100, 2, '.', '')];
     }
 
     private static function toModel(array $f): array
@@ -91,6 +125,8 @@ class ProfitPlanner extends Page
         return ['prizeCost' => $p($f['prizeCost'] ?? 0), 'ticketPrice' => $p($f['ticketPrice'] ?? 0), 'maxTickets' => (int) ($f['maxTickets'] ?? 0),
             'freeSharePct' => (int) ($f['freeSharePct'] ?? 0), 'promoSharePct' => (int) ($f['promoSharePct'] ?? 0), 'discountPct' => (int) ($f['discountPct'] ?? 0),
             'marketing' => $p($f['marketing'] ?? 0), 'vatPct' => (int) ($f['vatPct'] ?? 0), 'feeBp' => (int) round(((float) ($f['feePct'] ?? 0)) * 100),
-            'feeFixed' => $p($f['feeFixed'] ?? 0), 'avgOrder' => $p($f['avgOrder'] ?? 0)];
+            'feeFixed' => $p($f['feeFixed'] ?? 0), 'avgOrder' => $p($f['avgOrder'] ?? 0),
+            'guaranteedPrizes' => $p($f['guaranteedPrizes'] ?? 0), 'cashAltValue' => $p($f['cashAltValue'] ?? 0), 'cashAltSharePct' => (int) ($f['cashAltSharePct'] ?? 0),
+            'expectedSellPct' => (int) ($f['expectedSellPct'] ?? 80), 'targetMarginPct' => (int) ($f['targetMarginPct'] ?? 30), 'targetProfit' => $p($f['targetProfit'] ?? 0)];
     }
 }

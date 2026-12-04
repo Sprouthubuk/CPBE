@@ -2,21 +2,23 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Tracking\MetaEvents;
 use App\Exceptions\RefusedException;
 use App\Http\Controllers\Controller;
 use App\Http\Presenters\AccountPresenter;
-use App\Models\OrderLine;
 use App\Models\IdCheck;
+use App\Models\OrderLine;
 use App\Models\Withdrawal;
 use App\Notifications\AdminAlert;
 use App\Notifications\WithdrawalUpdate;
+use App\Services\HarmSignals;
 use App\Services\Orders;
 use App\Services\Settings;
 use App\Services\Wallet;
+use App\Tracking\MetaEvents;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class AccountController extends Controller
 {
@@ -58,6 +60,15 @@ class AccountController extends Controller
     }
 
     /** Lowering a limit is instant; raising or removing it waits 24 hours. */
+    /** Voluntary Code 1.4: the player saw the spend limit offer and chose to carry on without one (they can set one any time). */
+    public function skipLimits(Request $r): JsonResponse
+    {
+        $u = $r->user();
+        $u->forceFill(['limits_prompted_at' => $u->limits_prompted_at ?? now()])->save();
+
+        return response()->json(['ok' => true]);
+    }
+
     public function setLimits(Request $r): JsonResponse
     {
         // £0 (pay nothing in at all) or from £5. The Voluntary Code asks that players can set a £0 limit.
@@ -66,6 +77,7 @@ class AccountController extends Controller
         $d = $r->validate(['dailyDepositPence' => $rule(), 'weeklyDepositPence' => $rule(), 'monthlyDepositPence' => $rule()]);
         abort_if($d === [], 422, 'Choose a limit.');
         $u = $r->user();
+        $u->forceFill(['limits_prompted_at' => $u->limits_prompted_at ?? now()])->save();
         $l = $u->limits()->firstOrCreate([]);
         if (array_key_exists('weeklyDepositPence', $d)) {
             $new = $d['weeklyDepositPence'];
@@ -94,6 +106,10 @@ class AccountController extends Controller
             }
         }
         $l->refresh();
+        if ($l->pending_limits || $l->pending_weekly_deposit_pence !== null || $l->pending_remove) {
+            // Voluntary Code 1.6: asking for a higher limit (it waits 24 hours) is a sign a person should look at.
+            HarmSignals::raise($u, 'limit_raised', 'Asked to raise or remove a spending limit.', now('Europe/London')->toDateString());
+        }
         if (! $l->pending_limits && $l->pending_weekly_deposit_pence === null && ! $l->pending_remove) {
             $l->forceFill(['pending_applies_at' => null])->save();
         }
@@ -248,7 +264,7 @@ class AccountController extends Controller
         try {
             $user->notify($notification);
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning('Player email not sent', ['user' => $user->id, 'mail' => class_basename($notification)]);
+            Log::warning('Player email not sent', ['user' => $user->id, 'mail' => class_basename($notification)]);
         }
     }
 }

@@ -15,9 +15,11 @@ use App\Notifications\OrderReceipt;
 use App\Notifications\PostalEntryEntered;
 use App\Notifications\PrizeWon;
 use App\Notifications\ReferralRewarded;
+use App\Notifications\TestEmail;
 use App\Notifications\WithdrawalUpdate;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Tests\TestCase;
@@ -166,7 +168,7 @@ class EmailsTest extends TestCase
 
     public function test_the_admin_test_email_shows_the_real_design(): void
     {
-        [$m, $html] = $this->render(new \App\Notifications\TestEmail, new \Illuminate\Notifications\AnonymousNotifiable);
+        [$m, $html] = $this->render(new TestEmail, new AnonymousNotifiable);
         $this->assertSame('Brand Name Test Email', $m->subject);
         $this->assertStringContainsString('>#104</span>', $html);
         $this->assertStringContainsString('It isn’t a real order', $html);
@@ -175,7 +177,7 @@ class EmailsTest extends TestCase
 
     public function test_the_admin_alert_uses_the_same_design(): void
     {
-        [$m, $html] = $this->render(new AdminAlert('Order CP-9 needs attention', ['A paid order could not get all its tickets.'], '/admin/orders'), new \Illuminate\Notifications\AnonymousNotifiable);
+        [$m, $html] = $this->render(new AdminAlert('Order CP-9 needs attention', ['A paid order could not get all its tickets.'], '/admin/orders'), new AnonymousNotifiable);
         $this->assertSame('[Brand Name Admin] Order CP-9 needs attention', $m->subject);
         $this->assertStringContainsString('#07090A', $html);
         $this->assertStringContainsString('background-color: #2FD36B', $html);

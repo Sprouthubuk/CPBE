@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Models\AdminAction;
 use App\Models\SettlementLine;
 use App\Services\Settlements;
 use App\Support\Roles;
@@ -9,6 +10,7 @@ use BackedEnum;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
 /** Payment reconciliation (SOW 2.14): upload the provider's settlement report and see what doesn't match. */
@@ -31,7 +33,7 @@ class Reconciliation extends Page
 
     protected string $view = 'filament.pages.reconciliation';
 
-    /** @var \Livewire\Features\SupportFileUploads\TemporaryUploadedFile|null */
+    /** @var TemporaryUploadedFile|null */
     public $file = null;
 
     public function import(): void
@@ -39,7 +41,7 @@ class Reconciliation extends Page
         $this->validate(['file' => ['required', 'file', 'max:5120', 'mimes:csv,txt']]);
         try {
             $r = app(Settlements::class)->import((string) file_get_contents($this->file->getRealPath()));
-            \App\Models\AdminAction::record(auth()->user(), 'settlements.imported', $r['batch'], null, $r);
+            AdminAction::record(auth()->user(), 'settlements.imported', $r['batch'], null, $r);
             Notification::make()->success()->title("{$r['lines']} lines: {$r['matched']} matched")
                 ->body(($r['amount'] ?? 0).' with a different amount, '.($r['unmatched'] ?? 0).' with no order.')->send();
         } catch (\DomainException $e) {
@@ -56,5 +58,11 @@ class Reconciliation extends Page
     public function unsettled()
     {
         return app(Settlements::class)->unsettled(now()->subDays(60), now()->subDays(3));
+    }
+
+    /** SOW 2.14: every report says when its figures were worked out. */
+    public function getSubheading(): ?string
+    {
+        return 'Last updated '.now('Europe/London')->format('j M Y, H:i').' UK time.';
     }
 }

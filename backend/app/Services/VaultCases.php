@@ -3,8 +3,8 @@
 namespace App\Services;
 
 use App\Exceptions\RefusedException;
-use App\Models\VaultCase;
 use App\Models\User;
+use App\Models\VaultCase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
