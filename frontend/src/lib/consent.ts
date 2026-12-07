@@ -164,7 +164,8 @@ export const metaValue = (pence: number) => Math.round(pence) / 100;
  */
 export function trackPurchaseOnce(orderNumber: string, valuePence: number, items?: { slug: string; quantity: number }[]) {
   if (valuePence <= 0) return;
-  void import("./google").then((g) => g.googlePurchaseOnce(orderNumber, valuePence));
+  // Google's part loads on demand; if it can't load (a dropped connection), the sale is still sent to Meta below.
+  import("./google").then((g) => g.googlePurchaseOnce(orderNumber, valuePence)).catch(() => {});
   once(`cp-px-purchase:${orderNumber}`, () =>
     track("Purchase", {
       value: metaValue(valuePence), currency: "GBP", content_type: "product",
