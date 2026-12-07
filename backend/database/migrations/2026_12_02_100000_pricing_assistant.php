@@ -9,9 +9,12 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // Before 7 Dec 2026 competition_id was a number, which MySQL refused after creating the table: a server that
+        // tried that version holds a half-made, empty table with no migration record. Start again from nothing.
+        Schema::dropIfExists('pricing_recommendations');
         Schema::create('pricing_recommendations', function (Blueprint $t) {
             $t->id();
-            $t->foreignId('competition_id')->constrained()->cascadeOnDelete();
+            $t->foreignUlid('competition_id')->constrained()->cascadeOnDelete();
             $t->string('source', 12);              // scheduled | asked
             $t->string('status', 12)->index();     // pending | approved | rejected | superseded | no_change | failed
             $t->string('action', 20)->nullable();  // keep | change_price | add_bonus | change_bundles
