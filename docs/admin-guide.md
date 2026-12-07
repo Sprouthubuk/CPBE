@@ -80,7 +80,10 @@ On **Players**, a player's menu has these actions:
 - Holds.
 - Admin roles (admins only).
 
-**ID Checks** and **Prize Claims** handle winner verification and sending out prizes.
+**ID Checks** and **Prize Claims** handle winner verification and sending out prizes. "Mark sent" appears on a
+claim only once the winner's photo ID is approved in ID Checks. If the Terms make a win void (for example the ID
+shows the winner is under 18), press **Void** on the claim and give the reason; any cash already paid into their
+wallet is taken back separately from Players → Remove from wallet.
 
 ## Promotions and programmes
 
