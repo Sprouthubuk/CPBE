@@ -89,6 +89,18 @@ class OrderResource extends Resource
                         $o = app(Orders::class)->syncWithGateway($o);
                         Notification::make()->title('Order is '.$o->status)->send();
                     }),
+                // SOW 2.16: refunds recorded in the admin and processed through the payment provider.
+                Action::make('refund')->label('Record a refund')->icon(Heroicon::OutlinedReceiptRefund)->color('warning')
+                    ->visible(fn (Order $o) => $o->status === 'paid' && Roles::allows('finance'))
+                    ->modalDescription(fn (Order $o) => ($o->card_pence > 0 ? 'Pay back '.Money::show($o->card_pence).' to the card in Cashflows yourself; this records it. ' : '')
+                        .($o->isDeposit() ? 'The top-up comes back out of the wallet (what is left of it). '
+                            : ($o->wallet_pence > 0 ? Money::show($o->wallet_pence).' goes back to the wallet balances it came from. ' : ''))
+                        .'Referral and loyalty rewards from it are reversed. Tickets already entered stay in the draw’s record.')
+                    ->schema([Textarea::make('reason')->required()->maxLength(300)])
+                    ->action(function (Order $o, array $data) {
+                        app(Orders::class)->recordRefund($o, auth()->user(), $data['reason']);
+                        Notification::make()->success()->title('Refund recorded for '.$o->number)->send();
+                    }),
                 Action::make('dispute')->label('Log a dispute')->icon(Heroicon::OutlinedShieldExclamation)->color('danger')
                     ->visible(fn (Order $o) => $o->status === 'paid' && $o->card_pence > 0 && Roles::allows('finance'))
                     ->schema([

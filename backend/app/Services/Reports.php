@@ -82,7 +82,9 @@ class Reports
         $real = (int) $o()->selectRaw('COALESCE(SUM(card_pence + paid_deposit_pence + paid_winnings_pence), 0) s')->value('s');
         $bonusUsed = (int) $o()->sum('paid_bonus_pence');
         $discounts = (int) $o()->sum('discount_pence');
-        $refunds = (int) $o()->where('status', 'refunded')->selectRaw('COALESCE(SUM(card_pence + paid_deposit_pence + paid_winnings_pence), 0) s')->value('s');
+        // A refund gives back the card and wallet cash; a lost chargeback only the card (the wallet part isn't returned).
+        $refunds = (int) $o()->where('status', 'refunded')
+            ->selectRaw("COALESCE(SUM(card_pence + CASE WHEN refund_kind = 'chargeback' THEN 0 ELSE paid_deposit_pence + paid_winnings_pence END), 0) s")->value('s');
         $membershipRevenue = (int) $this->paid($from, $to, 'membership')->selectRaw('COALESCE(SUM(card_pence + paid_deposit_pence + paid_winnings_pence), 0) s')->value('s');
         $cardPence = (int) Order::query()->whereIn('status', ['paid', 'refunded'])->whereBetween('paid_at', [$from, $to])->sum('card_pence');
         $cardPayments = Order::query()->whereIn('status', ['paid', 'refunded'])->whereBetween('paid_at', [$from, $to])->where('card_pence', '>', 0)->count();
@@ -212,7 +214,7 @@ class Reports
                 'Site credit used (bonus)' => (int) (clone $tickets)->sum('paid_bonus_pence'),
                 'Promo code discounts' => (int) (clone $tickets)->sum('discount_pence'),
                 'Wallet top-ups' => (int) (clone $o)->where('order_type', 'deposit')->sum('total_pence'),
-                'Refunds' => (int) Order::query()->where('status', 'refunded')->whereBetween('updated_at', [$w['start'], $w['end']])->sum('card_pence'),
+                'Refunds' => (int) Order::query()->where('status', 'refunded')->whereRaw('COALESCE(refunded_at, updated_at) BETWEEN ? AND ?', [$w['start'], $w['end']])->sum('card_pence'),
                 'Payment fees (estimated)' => self::cardFee($card, $payments),
                 'Withdrawals paid' => (int) Withdrawal::query()->where('status', 'paid')->whereBetween('decided_at', [$w['start'], $w['end']])->sum('amount_pence'),
                 'Wallet cash at end of day' => (int) ($running['deposit'] ?? 0),
@@ -640,7 +642,7 @@ class Reports
         $bal = fn (string $bucket) => (int) LedgerEntry::query()->where('bucket', $bucket)->selectRaw("COALESCE(SUM(CASE WHEN direction = 'credit' THEN amount_pence ELSE -amount_pence END), 0) s")->value('s');
 
         return [
-            'refunds' => (int) Order::query()->where('status', 'refunded')->whereBetween('updated_at', [$from, $to])->sum('card_pence'),
+            'refunds' => (int) Order::query()->where('status', 'refunded')->whereRaw('COALESCE(refunded_at, updated_at) BETWEEN ? AND ?', [$from, $to])->sum('card_pence'),
             'chargebacks' => Dispute::query()->where('kind', 'chargeback')->whereBetween('created_at', [$from, $to])->count(),
             'chargebacksLost' => (int) Dispute::query()->where('kind', 'chargeback')->whereIn('status', ['lost', 'accepted'])->whereBetween('closed_at', [$from, $to])->sum('amount_pence'),
             'walletCash' => $bal('deposit'), 'walletWinnings' => $bal('winnings'), 'walletBonus' => $bal('bonus'),

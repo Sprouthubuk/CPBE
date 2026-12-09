@@ -33,8 +33,9 @@ class Disputes
         $d->forceFill(['status' => $status, 'notes' => trim(($d->notes ? $d->notes."\n" : '').($notes ?? '')) ?: null,
             'closed_at' => in_array($status, ['won', 'lost', 'accepted'], true) ? now() : null])->save();
         if (in_array($status, ['lost', 'accepted'], true) && $d->order->status === 'paid' && $d->kind === 'chargeback') {
-            // Money has gone back to the cardholder: the order counts as refunded (referral and loyalty rewards reverse).
-            $d->order->forceFill(['status' => 'refunded'])->save();
+            // Money has gone back to the cardholder: the order counts as refunded (referral and loyalty rewards reverse,
+            // a top-up's money comes back out of the wallet). The wallet part isn't given back: only the card was.
+            app(Orders::class)->recordRefund($d->order, $admin, 'Chargeback '.$status.($notes ? ': '.$notes : ''), 'chargeback');
         }
         AdminAction::record($admin, 'dispute.'.$status, (string) $d->id, $notes);
     }

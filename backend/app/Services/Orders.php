@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\RefusedException;
+use App\Models\AdminAction;
 use App\Models\Competition;
 use App\Models\Membership;
 use App\Models\MembershipTier;
@@ -308,6 +309,50 @@ final class Orders
         }
 
         return $order->refresh();
+    }
+
+    /**
+     * SOW 2.15, 2.16: a paid order refunded by the Client ("refund", the card part paid back in Cashflows by a person)
+     * or lost to a chargeback ("chargeback"). The order becomes refunded, which reverses its referral and loyalty
+     * rewards. A refund gives the wallet part back to the balances it came from; a top-up, either way, takes its money
+     * back out of the wallet, as much as is left, and flags what was already spent. Tickets already entered stay in
+     * the draw's record (Verity's records are never changed). Once only.
+     */
+    public function recordRefund(Order $order, User $admin, string $reason, string $kind = 'refund'): Order
+    {
+        if (! in_array($kind, ['refund', 'chargeback'], true)) {
+            throw new \InvalidArgumentException("Unknown refund kind {$kind}.");
+        }
+
+        return DB::transaction(function () use ($order, $admin, $reason, $kind) {
+            $o = Order::query()->lockForUpdate()->findOrFail($order->id);
+            if ($o->status !== 'paid') {
+                throw new RefusedException('Only a paid order can be refunded.', 'not_refundable');
+            }
+            $this->wallet->lock($o->user_id);
+            $o->forceFill(['status' => 'refunded', 'refunded_at' => now(), 'refund_kind' => $kind])->save();
+            if ($o->isDeposit()) {
+                $take = min((int) $o->total_pence, $this->wallet->balances($o->user_id)['deposit']);
+                if ($take > 0) {
+                    $this->wallet->adminDebit($o->user_id, 'deposit', $take, ($kind === 'chargeback' ? 'Chargeback' : 'Refund').' · '.$o->number, "order:{$o->id}:refund-takeback");
+                }
+                if ($take < (int) $o->total_pence) {
+                    $this->fulfilment->flag($o, '£'.number_format(((int) $o->total_pence - $take) / 100, 2).' of this top-up had already been spent, so it couldn’t be taken back from the wallet.');
+                }
+            } elseif ($kind === 'refund') {
+                $expiry = now()->addDays(Settings::bonusExpiryDays());
+                foreach (['deposit' => $o->paid_deposit_pence, 'bonus' => $o->paid_bonus_pence, 'winnings' => $o->paid_winnings_pence] as $bucket => $amount) {
+                    if ($amount > 0) {
+                        $this->wallet->credit($o->user_id, $bucket, (int) $amount, 'Refund · '.$o->number, "order:{$o->id}:refund:{$bucket}", $o->id,
+                            $bucket === 'bonus' ? $expiry : null);
+                    }
+                }
+            }
+            AdminAction::record($admin, $kind === 'chargeback' ? 'order.chargeback_lost' : 'order.refunded', $o->number, $reason,
+                ['card_pence' => (int) $o->card_pence, 'wallet_pence' => (int) $o->wallet_pence, 'type' => $o->order_type]);
+
+            return $o;
+        });
     }
 
     /** Close an unpaid order and give back its wallet part. Leaves paid and refunded orders alone. */
