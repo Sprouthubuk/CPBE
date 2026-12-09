@@ -16,7 +16,6 @@ class Competition extends Model
 
     protected $guarded = ['id', 'verity_ref', 'published_at'];
 
-    /** Once published, these are Verity's terms and never change. */
     /** Amendment 6: a paid entry needs the right answer only when the skill question is switched on and well formed. */
     public function hasSkillQuestion(): bool
     {
@@ -28,6 +27,7 @@ class Competition extends Model
         return ! $this->hasSkillQuestion() || (is_int($answer) && $answer === (int) $this->skill_answer);
     }
 
+    /** Once published, these are Verity's terms and never change. */
     public const LOCKED_WHEN_PUBLISHED = ['type', 'price_pence', 'max_tickets', 'max_per_person', 'min_tickets', 'closes_at', 'end_prize_count', 'end_prize_type'];
 
     /** How an end prize is paid: to the winner's winnings automatically, or handled by hand. */

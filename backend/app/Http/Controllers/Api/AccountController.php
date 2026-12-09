@@ -59,7 +59,6 @@ class AccountController extends Controller
         return response()->json($this->present()->limits($r->user()));
     }
 
-    /** Lowering a limit is instant; raising or removing it waits 24 hours. */
     /** Voluntary Code 1.4: the player saw the spend limit offer and chose to carry on without one (they can set one any time). */
     public function skipLimits(Request $r): JsonResponse
     {
@@ -69,6 +68,7 @@ class AccountController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    /** Lowering a limit is instant; raising or removing it waits 24 hours. */
     public function setLimits(Request $r): JsonResponse
     {
         // £0 (pay nothing in at all) or from £5. The Voluntary Code asks that players can set a £0 limit.
@@ -190,7 +190,6 @@ class AccountController extends Controller
         return response()->json(['redirectUrl' => $o->gateway_url, 'orderNumber' => $o->number], 201);
     }
 
-    /** Winnings only, from the minimum, ID checked first; paid by hand by an admin. */
     /**
      * Withdraw winnings to the player's own UK bank account (Terms 9.5). Needs a completed ID check. The
      * money leaves the winnings balance now; an admin pays it, or rejects it and it goes back.

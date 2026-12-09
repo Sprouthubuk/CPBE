@@ -210,7 +210,6 @@ final class Orders
         return false;
     }
 
-    /** A wallet top up by card. */
     /**
      * Voluntary Code 1.4 (amendment 11): a player is offered a monthly spend limit at sign-up or after their first
      * entry, before any further entry. Until they set one (£0 allowed) or choose to carry on without, the next paid
@@ -226,6 +225,7 @@ final class Orders
         }
     }
 
+    /** A wallet top up by card. */
     public function deposit(User $user, int $amountPence): Order
     {
         self::assertLimitsOffered($user);
