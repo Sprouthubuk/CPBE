@@ -17,6 +17,8 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Sprouthub\Verity\Engine\VerityException;
+use Sprouthub\Verity\Facades\Verity;
 
 /**
  * An order's whole life: checkout, deposits, confirmation after asking the gateway, closing
@@ -315,8 +317,8 @@ final class Orders
      * SOW 2.15, 2.16: a paid order refunded by the Client ("refund", the card part paid back in Cashflows by a person)
      * or lost to a chargeback ("chargeback"). The order becomes refunded, which reverses its referral and loyalty
      * rewards. A refund gives the wallet part back to the balances it came from; a top-up, either way, takes its money
-     * back out of the wallet, as much as is left, and flags what was already spent. Tickets already entered stay in
-     * the draw's record (Verity's records are never changed). Once only.
+     * back out of the wallet, as much as is left, and flags what was already spent. Its tickets are withdrawn from any
+     * draw still open through Verity (anything else is flagged). Once only.
      */
     public function recordRefund(Order $order, User $admin, string $reason, string $kind = 'refund'): Order
     {
@@ -339,7 +341,22 @@ final class Orders
                 if ($take < (int) $o->total_pence) {
                     $this->fulfilment->flag($o, '£'.number_format(((int) $o->total_pence - $take) / 100, 2).' of this top-up had already been spent, so it couldn’t be taken back from the wallet.');
                 }
-            } elseif ($kind === 'refund') {
+            } else {
+                // Its tickets come out of any draw still open (Verity's own withdrawal, recorded in its audit log), so a
+                // refunded ticket can't win. A closed draw, or an instant win already played, keeps them: a person decides.
+                $kept = [];
+                foreach ($o->lines()->with('competition')->whereNotNull('entry_group_ref')->get() as $line) {
+                    try {
+                        Verity::withdrawEntries($line->entry_group_ref, ($kind === 'chargeback' ? 'Chargeback' : 'Refund').' '.$o->number.': '.$reason);
+                    } catch (VerityException $e) {
+                        $kept[] = ($line->competition?->title ?? 'A competition').' ('.$e->getMessage().')';
+                    }
+                }
+                if ($kept) {
+                    $this->fulfilment->flag($o, 'Refunded, but its tickets stay in: '.implode('; ', $kept));
+                }
+            }
+            if (! $o->isDeposit() && $kind === 'refund') {
                 $expiry = now()->addDays(Settings::bonusExpiryDays());
                 foreach (['deposit' => $o->paid_deposit_pence, 'bonus' => $o->paid_bonus_pence, 'winnings' => $o->paid_winnings_pence] as $bucket => $amount) {
                     if ($amount > 0) {

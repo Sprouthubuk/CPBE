@@ -95,7 +95,7 @@ class OrderResource extends Resource
                     ->modalDescription(fn (Order $o) => ($o->card_pence > 0 ? 'Pay back '.Money::show($o->card_pence).' to the card in Cashflows yourself; this records it. ' : '')
                         .($o->isDeposit() ? 'The top-up comes back out of the wallet (what is left of it). '
                             : ($o->wallet_pence > 0 ? Money::show($o->wallet_pence).' goes back to the wallet balances it came from. ' : ''))
-                        .'Referral and loyalty rewards from it are reversed. Tickets already entered stay in the draw’s record.')
+                        .'Referral and loyalty rewards from it are reversed, and its tickets come out of any draw still open (you’re told about any that can’t).')
                     ->schema([Textarea::make('reason')->required()->maxLength(300)])
                     ->action(function (Order $o, array $data) {
                         app(Orders::class)->recordRefund($o, auth()->user(), $data['reason']);

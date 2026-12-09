@@ -15,6 +15,7 @@ use App\Services\Orders;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
+use Sprouthub\Verity\Models\Entry;
 use Tests\TestCase;
 
 /** SOW 2.15: log chargebacks and disputes against orders, with a printable evidence pack. */
@@ -126,6 +127,9 @@ class DisputesTest extends TestCase
         $this->assertSame('refund', $o->refund_kind);
         $this->assertSame(300, $this->wallet()->total($u), 'the wallet part is back');
         $this->assertSame(0, app(Loyalty::class)->balance($u->id, $p->id), 'points reversed');
+        $group = $o->lines()->value('entry_group_ref');
+        $this->assertSame(0, Entry::query()->whereHas('group', fn ($q) => $q->where('reference', $group))->count(), 'its tickets left the open draw');
+        $this->assertFalse((bool) $o->needs_attention);
         $this->assertTrue(AdminAction::query()->where('action', 'order.refunded')->where('admin_id', $admin->id)->exists());
         // Once only.
         Livewire::test(ListOrders::class)->assertTableActionHidden('refund', $o);
