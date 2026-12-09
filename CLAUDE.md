@@ -58,6 +58,13 @@ Read before every task. If a request conflicts with this, stop and ask.
   Per-person limits, odds and the promo cap are never public
   (`BundlesTest::test_competitions_show_the_entry_cap_and_whats_left_but_nothing_private`). Entry lists and the
   fair-play record stay public as they are (don't gate them or touch Verity), and Terms 4.3 stays.
+  SOW 2.2 (9 Dec): each competition can hide the % sold (`show_sold_percent`) or the limit (`show_ticket_limit`);
+  hidden figures are sent as null (and `ticketsLeft` with either), never just hidden in the page.
+- Donations (SOW 2.20): worked out only by `App\Services\Donations` (fixed + per ticket sold + milestones reached), shown
+  only as the admin chooses, and always a cost in the reports' profit and forecasts. No money moves for them.
+- Contact and complaints (SOW 2.21): every message has a reference; status, notes and responses change only through
+  `App\Services\Support`, logged in `admin_actions`; notes are never shown to players, and the confirmation email never
+  repeats the message.
 - Vault Case (live draws only) and Refer a Friend are each behind a setting (`feature_vault_case`,
   `feature_referrals`, Admin → Settings), off by default; never switch them on in a migration or seeder.
   A box is packed and priced only by `VaultCasePacker` at the competition page prices, never over budget;
@@ -70,7 +77,7 @@ Read before every task. If a request conflicts with this, stop and ask.
   (checkout, voucher redeem). Postal entries are never capped or counted. Players see a neutral notice, never the numbers.
 - Ticket prices change only through price rules (`App\Services\PriceRules`, amendment 5); `maxTickets` never
   changes after publish. The skill question is optional per competition (`skill_enabled`, amendment 6).
-- Scope is the final SOW and Terms of 1 December 2026 (`docs/scope.md` maps every item). The API with webhooks is an
+- Scope is the final SOW and Terms of 9 December 2026 (`docs/scope.md` maps every item). The API with webhooks is an
   optional extra (£1,500): `/api/v1` and webhooks stay behind `feature_platform_api`, off by default; never switch it on
   in a migration or seeder. When on: read-only, tokens hashed, admin role only, webhooks signed and sent only by
   `platform:webhooks`. Amendment 27: `platform:export-data` never includes passwords or sign-in secrets.
@@ -124,6 +131,11 @@ Read before every task. If a request conflicts with this, stop and ask.
   an email or token (`addressIsPrivate`). Weglot (SOW 2.17) loads only when the visitor presses "Translate This Site",
   on every page including checkout and the account (amendment 9); names, emails and balances carry
   `data-wg-notranslate translate="no"` so they're never sent to it. Their addresses are the only extra ones in the CSP.
+  The draw stream player (SOW 2.4) is click-to-play: nothing from Restream, YouTube or Facebook loads until the visitor
+  presses play, and only those players (`CompetitionPresenter::STREAM_PLAYERS`) are allowed, in `frame-src` only.
+- Staff access (SOW 2.16): `Roles::can` honours `users.admin_permissions` per person; without the players area the
+  reports show "Player N", never names or emails. Staff logins and logouts go to `staff_logins` (append-only).
+- Report graphs: `<x-report-chart>` (server-drawn SVG, `image` for the PDF); always keep the figures in a table beside it.
 - Meta tracking: the banner's choice is copied to a `cp_consent` cookie; only with it does the server keep and send
   events to the Conversions API (`App\Tracking\MetaEvents`, `platform:meta-events` every minute, token in `META_CAPI_TOKEN`
   only). Browser and server share event ids (order number; `reg-{user id}`). Values are real money only, never bonus.

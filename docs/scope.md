@@ -1,24 +1,27 @@
-# Scope map: final SOW and Terms (1 December 2026) → code
+# Scope map: final SOW and Terms (9 December 2026) → code
 
 The signed Statement of Work (RaffleLabs Bespoke Package, Sprout Hub Limited for Hamid Reza Mousavizadeh, dated
-1 December 2026) lists the deliverables in sections 2 and 3; the Terms of the same date set the legal and commercial
-basis. The Record of Agreed Points (1 December 2026) shows where each of the Client's 36 amendments landed. This file
+9 December 2026, replacing the 1 December version) lists the deliverables in sections 2 and 3; the Terms of the same
+date set the legal and commercial basis. The Record of Agreed Points (9 December 2026) shows where each of the Client's
+amendments landed, including the points added on 9 December (marked "9 Dec" below). This file
 maps every deliverable to where it lives. Anything not here is a change request (SOW 8.1, Terms 10.1).
 
 Status: **Built** = done and covered by tests · **Needs Liam/Client** = waiting on an input, account or decision ·
 **Not code** = a design, document or service deliverable outside the repo · **Optional extra** = priced in SOW 4,
 built but switched off until bought.
 
-## 2. Platform (each heading 2.1–2.19 is a "Feature" for the free change after Acceptance, SOW 8.2)
+## 2. Platform (each heading 2.1–2.21 is a "Feature" for the free change after Acceptance, SOW 8.2)
 
 | SOW | Item | Where | Status |
 |---|---|---|---|
 | 2.1 | Bespoke design, all page designs, 2 revision rounds, no RaffleLabs/Sprout Hub branding (Terms 24.1) | Every page exists (`frontend/src/pages`) in a temporary neutral look (`src/styles.css`). "Brand Name" and "LOGO TBC" are placeholders; `no-old-brand.test.ts` | Needs Liam/Client (brand and design) |
 | 2.1 | Easy for little computer experience or limited English; open competitions found and entered in a few steps; short checkout | Mobile-first pages, `journey.test.ts`, `mobile-audit.test.ts` | Built |
 | 2.1 | Each competition shows how to enter, price, when the draw is, how to watch, how the winner is announced | `[slug].astro` "At A Glance" (`watch_info`, `stream_url`, `announce_info`) | Built |
+| 2.1 | Seasonal designs (Christmas, Black Friday, a custom theme) set from the admin without a developer (9 Dec) | Settings → Seasonal Design (`Settings::season`, `/api/site` `season`, `SeasonBar.astro`, `data-season`); ends on its own at the chosen date | Built |
 | 2.2 | Create, edit, schedule, close competitions; title, description, images, prize value, cash alternative, price, max tickets, max per player, dates, category | Admin → Competitions (`CompetitionResource`; category = tags) | Built |
 | 2.2 | Optional skill question, off unless switched on | `competitions.skill_enabled` | Built |
 | 2.2 | Countdowns, sold, remaining, % bars | Cards and competition pages | Built |
+| 2.2 | Show or hide the % sold and the ticket limit on each competition (9 Dec) | `competitions.show_sold_percent`, `show_ticket_limit`; hidden values are never sent (`CompetitionPresenter`) | Built |
 | 2.2 | Bundles per competition | `App\Services\Bundles`, Admin → Bundle Tiers | Built |
 | 2.2 | Category filters; sort by ending soon, newest, price | `/competitions` | Built |
 | 2.2 | Rule locking (prize, max tickets, closing date, draw method); price and offer changes still possible from the admin or offer rules, all in the audit trail | `Competition::LOCKED_WHEN_PUBLISHED`; price changes as price rules (`CompetitionPriceRule`, logged) | Built |
@@ -29,6 +32,7 @@ built but switched off until bought.
 | 2.3 | Automatic ticket numbers, no overselling | Verity inside the payment-confirm transaction | Built |
 | 2.4 | Live draw console with animated reveal | Admin → Live Draw | Built |
 | 2.4 | Draw time and live stream on each competition page; winner shown straight after the draw | `stream_url` (or Settings default) as "Watch The Draw Live" (a link, never an embed); `drawResult` on the competition page; `/winners` | Built |
+| 2.4 | Watch the draw live on the website as well as Facebook and TikTok (multistream, 9 Dec) | `competitions.stream_embed_url` (or Settings default), players from Restream, YouTube or Facebook only (`CompetitionPresenter::STREAM_PLAYERS`); click-to-play (`LiveStream.astro`), so nothing loads until pressed | Built; the multistream subscription (e.g. Restream) is the Client's |
 | 2.4 | Automatic draws | `verity:process-due` | Built |
 | 2.4 | Draw record (entries, winning ticket, date/time), exportable for independent checking | `/verify/{ref}` with "Download the draw record" (JSON); `/entry-lists` | Built |
 | 2.5 | Instant wins on any competition; winning tickets set in advance or uploaded by CSV | Verity fixes them at publish; "Import prizes (CSV)" (see note 1) | Built |
@@ -60,14 +64,18 @@ built but switched off until bought.
 | 2.14 | During: against the plan, hourly/daily/weekly trends, forecast sell-out and revenue, what-if, tickets and price for the target | "Save as plan"; Competitions tab "Pace vs plan", "Forecast vs plan", "For target margin"; load a live competition into the planner for what-if | Built |
 | 2.14 | After: each finished competition's revenue, each cost, gross profit and margin against the plan and previous competitions; any earlier competition reviewable | "Finished" tab (`Reports::finished`), Excel and PDF | Built |
 | 2.14 | Detailed: promotions and bundles; instant wins by game; customers (frequency, high-value, inactivity, preferred categories, referrals, cohorts, segments to email/SMS); programmes; finance (reconciliation, refunds, chargebacks, wallets, fulfilment); entries by type without double counting | Detailed Reports and Customers tabs, Reconciliation | Built |
+| 2.14 | Graphs as well as figures in the dashboards and in the before/during/after analysis (9 Dec) | `<x-report-chart>` (server-drawn SVG, also in the PDF): sales trend, period against previous, costs, sold vs forecast, profit vs forecast, profit at each sell-through, finished revenue/costs/profit and margin, customer frequency and lapse, Profit Planner | Built |
 | 2.14 | Alerts (break-even risk, at risk, underperforming, marketing cost, promo budget, unusual activity, repeated failed payments) | Alert Rules (`AlertRule::KINDS`) | Built |
 | 2.14 | Excel, CSV and PDF exports incl. order level; scheduled reports by email; daily totals for accounting software | Export buttons (real PDFs via DomPDF), Report Schedules, Daily Totals and Journal | Built |
 | 2.15 | Disputes and printable evidence pack (incl. skill answer) | Admin → Disputes, `/admin/evidence/{order}` | Built |
 | 2.16 | Secure admin, admin and staff roles; manage everything listed incl. offer rules and pricing recommendations; full audit trail; announcement bar and featured | Filament `/admin` with 2FA and roles; `admin_actions` | Built |
+| 2.16 | Per-person staff permissions (including figures only, without player details) and a log of each staff login and logout (9 Dec) | Players → Admin access (`users.admin_permissions`, `Roles::can`); Team → Staff Logins (`staff_logins`) | Built |
 | 2.17 | Language switcher on every page incl. checkout, accounts, games and messages; English official | Weglot (`Layout.astro`), personal details kept out; footer note; Terms 18.5 and Website Terms 5.1 | Built; Needs Liam (Weglot key) |
 | 2.18 | Upsells, one-click repeat, abandoned checkout recovery (with consent), recommendations, A/B tests, revenue and profit per tool | `App\Services\Conversion`, Experiments | Built |
 | 2.19 | Automated offer rules by date/time or tickets sold; change or switch off any time; every change in the audit trail | `CompetitionPriceRule`, `PriceRules` | Built |
 | 2.19 | AI pricing assistant (Claude): recommendations for price, bundles and offers with reason and expected profit effect; scheduled checks (up to hourly) and on request; approved before going live; competition figures only, no personal data | `App\Services\PricingAssistant`, Competitions → Pricing Assistant, `platform:pricing-assistant`, Settings → AI Pricing Assistant | Built; Needs Liam (`ANTHROPIC_API_KEY`) |
+| 2.20 | Donations per competition: cause, fixed amount, amount per ticket, milestones, target; each shown or hidden; counted as a cost in profit (9 Dec) | `App\Services\Donations`, competition → Donations, `DonationPanel.astro`; Reports subtract donations from profit and forecasts | Built |
+| 2.21 | Contact and complaints: reference, status, internal notes, response, dates, email confirmation (9 Dec) | `ContactMessage` (reference, kind, status), `App\Services\Support`, Admin → Support & Complaints, `ContactReceived` / `ContactReplied` emails | Built |
 
 ## 3. Brand, launch, integrations, training
 

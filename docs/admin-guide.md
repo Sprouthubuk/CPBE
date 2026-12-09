@@ -111,6 +111,8 @@ printable page with everything about the order. Save it as a PDF from the browse
   - **Finished:** every competition that closed in the period, with revenue, prizes, fees, other costs, gross
     profit, profit and margin, against its plan and against the average margin of earlier ones. Choose "All time" to
     look back at any competition. The overview shows the best and worst three.
+- **Graphs:** every dashboard tab and the Profit Planner show graphs beside the figures (hover a bar or point for its
+  exact figure); the printable page and the PDF report include them too.
 - **Profit Planner:** model a competition before launch: break-even, profit at every sell-through, the price for a
   20%, 30% or your own target margin, and the tickets or price for a target profit. Set the expected sell-through,
   then **Save as plan** to the competition so the dashboard can track it. Load a live competition to try a different
@@ -141,10 +143,37 @@ file first. Add images and wording to each draft, then publish it.
 - **Members only / member discount:** set on the competition and the membership tier. Postal entry stays open to all.
 - **How to watch / How winners are announced / Live stream link:** shown "At A Glance" on the page, with a "Watch The
   Draw Live" button; empty uses the defaults in Settings. Once drawn, the winners and the draw record show on the page.
+- **Show % sold / Show ticket limit:** switch either off on a competition and players no longer see it (the number left
+  goes too, since it would give the limit away). Everything still shows in the admin.
+- **Watch on this page:** paste the embed link from Restream, YouTube or Facebook (or set a default in Settings) and
+  the competition page shows the stream in a player that only starts when the visitor presses play. With a
+  multistream service such as Restream, one broadcast goes to Facebook, TikTok and the website at once.
+- **Donations:** name the cause and set any of a fixed amount, an amount per ticket sold, milestones (an extra amount
+  at a number of tickets sold) and a target. Choose what players see: the donation, the target, the progress bar and
+  the milestones. Donations count as a cost in the reports' profit and forecasts.
 - **Pricing Assistant** (Competitions): Claude checks live competitions (every hour by default) and suggests one change
   to the price, bonus tickets or bundles, with the reason and the expected effect on profit. You can also ask about any
   competition. **Approve** puts it live as a pricing rule at the top of the competition's rules (you choose the offer
   name players see); **Reject** changes nothing. Only competition figures are sent, never anything about a player.
+
+## Support & Complaints
+
+Every message from the contact form gets a reference (shown to the player and emailed to them) and lands in
+**Support & Complaints** as a question or a complaint, with any order number. New and in-progress messages show first.
+Add internal notes (players never see them), change the status (New, In progress, Resolved, Closed) and send a
+response, which is emailed to the player and kept with the date and who sent it. Every step is in the audit trail.
+
+## Staff access
+
+On a player marked as staff, **Admin access** sets the role and, with "Choose exactly what they can see", each area
+of the admin on its own. Leave out Players and money to show the reports as figures only, without names or emails.
+**Staff Logins** (Team) lists every admin and staff login and logout with the time and address.
+
+## Seasonal design
+
+Settings → Seasonal Design: pick Christmas, Black Friday or your own colour, add a banner line (and optional link or
+picture from the seasonal folder) and an end date. The site changes straight away and goes back to normal on the end
+date by itself.
 
 ## Settings
 
