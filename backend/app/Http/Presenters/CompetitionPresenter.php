@@ -53,10 +53,11 @@ final class CompetitionPresenter
             'membersOnly' => $c->members_only_tier_ids ? MembershipTier::query()->whereIn('id', $c->members_only_tier_ids)->orderBy('sort')->pluck('name')->all() : null,
             'topPrizePence' => $top ?: null,
             'subtitle' => $c->subtitle ?? ($c->isInstant() ? number_format((int) $c->prizes->sum('quantity')).' instant wins' : null),
-            'soldPercent' => $this->state->soldPercent($c),
-            // Brand Name shows players the entry cap and what's left (owner, 22 Nov 2026).
-            'maxTickets' => (int) $c->max_tickets,
-            'ticketsLeft' => $this->state->left($c),
+            // Shown unless the Client hides them for this competition (SOW 2.2); hidden means not sent at all, so
+            // they're private to anyone reading the API too. What's left gives both away, so it goes if either is hidden.
+            'soldPercent' => $c->show_sold_percent === false ? null : $this->state->soldPercent($c),
+            'maxTickets' => $c->show_ticket_limit === false ? null : (int) $c->max_tickets,
+            'ticketsLeft' => $c->show_sold_percent === false || $c->show_ticket_limit === false ? null : $this->state->left($c),
             'prizeCount' => $c->isInstant() ? (int) $c->prizes->sum('quantity') : null,
             'endPrize' => $c->isInstant() && $c->end_prize_name ? ['name' => $c->end_prize_name, 'valuePence' => (int) $c->end_prize_value_pence, 'count' => $c->endPrizeCount()] : null,
             'opensAt' => $c->opens_at?->toIso8601ZuluString(),

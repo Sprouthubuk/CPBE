@@ -37,11 +37,12 @@ export interface CompetitionSummary {
   topPrizePence: Pence | null;
   /** Shown under the price, e.g. "£50 cash alternative" or "2,516 wins". */
   subtitle: string | null;
-  /** Rounded down; 100 only when it has actually sold out. */
-  soldPercent: number;
-  /** The entry cap (max tickets) and how many are left. Brand Name shows both (owner, 22 Nov 2026). */
-  maxTickets: number;
-  ticketsLeft: number;
+  /** Rounded down; 100 only when it has actually sold out. Null when the Client hides it (SOW 2.2). */
+  soldPercent: number | null;
+  /** The entry cap (max tickets). Null when the Client hides the ticket limit (SOW 2.2). */
+  maxTickets: number | null;
+  /** How many are left. Null when either of the two above is hidden, since it would give them away. */
+  ticketsLeft: number | null;
   /** Instant wins: how many instant prizes there are in total. Null for draws. */
   prizeCount: number | null;
   /** Instant wins with an end prize: what is drawn at the close, and for how many winners. Null otherwise. */

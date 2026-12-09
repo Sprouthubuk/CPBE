@@ -60,7 +60,7 @@ const category = isDraw ? (c.tags.includes("cash") ? "Cash" : c.tags.includes("t
         {isDraw && c.drawAt && <span class="g1">Draw {ukDateTime(c.drawAt)}</span>}
         {opensLater && <span class="g1">Opens {ukDateTime(opensLater)}</span>}
         <span>Closes {ukDateTime(c.closesAt)}</span>
-        {isDraw && <span>Max {formatCount(c.maxTickets)} entries</span>}
+        {isDraw && c.maxTickets !== null && <span>Max {formatCount(c.maxTickets)} entries</span>}
       </div>
       {c.drawResult && (
         <div class="panel draw-result" data-testid="draw-result">
@@ -73,11 +73,12 @@ const category = isDraw ? (c.tags.includes("cash") ? "Cash" : c.tags.includes("t
       <div class="panel">
         <div class="panel-hd"><span>{opensLater ? "Entries open in" : isDraw ? "Draw starts in" : "Closes in"}</span>{isDraw && !opensLater && <b>Winner picked at random</b>}</div>
         <Countdown until={opensLater ?? (isDraw && c.drawAt ? c.drawAt : c.closesAt)} />
-        <div class="bar" style="margin-top:14px" data-sold-bar={c.slug}><div style={`width:${c.soldPercent > 0 ? Math.max(c.soldPercent, 2) : 0}%`}></div></div>
+        {/* SOW 2.2: the percentage and the ticket limit each show unless the Client hides them (then they're null). */}
+        {c.soldPercent !== null && <div class="bar" style="margin-top:14px" data-sold-bar={c.slug}><div style={`width:${c.soldPercent > 0 ? Math.max(c.soldPercent, 2) : 0}%`}></div></div>}
         <div class="panel-ml">
-          {isDraw
-            ? <><span><strong>{formatCount(c.maxTickets - c.ticketsLeft)}</strong> sold{c.status === "sold_out" ? " · Sold out" : c.soldPercent >= 90 ? " · Almost gone!" : ""}</span><span><strong>{formatCount(c.ticketsLeft)}</strong> of {formatCount(c.maxTickets)} left</span></>
-            : <><span data-sold-text={c.slug}><strong>{c.status === "sold_out" ? "Sold out" : `${c.soldPercent}% sold`}</strong>{c.status !== "sold_out" && c.soldPercent >= 90 && " · Almost gone!"}</span><span>Results fixed when you buy</span></>}
+          {isDraw && c.maxTickets !== null && c.ticketsLeft !== null
+            ? <><span><strong>{formatCount(c.maxTickets - c.ticketsLeft)}</strong> sold{c.status === "sold_out" ? " · Sold out" : (c.soldPercent ?? 0) >= 90 ? " · Almost gone!" : ""}</span><span><strong>{formatCount(c.ticketsLeft)}</strong> of {formatCount(c.maxTickets)} left</span></>
+            : <><span data-sold-text={c.slug}><strong>{c.status === "sold_out" ? "Sold out" : c.soldPercent !== null ? `${c.soldPercent}% sold` : ""}</strong>{c.status !== "sold_out" && c.soldPercent !== null && c.soldPercent >= 90 && " · Almost gone!"}</span><span>{isDraw ? "Winner picked at random" : "Results fixed when you buy"}</span></>}
         </div>
       </div>
       <TicketPicker client:load competitionId={c.id} slug={c.slug} type={c.type} pricePence={c.pricePence} basePricePence={c.basePricePence} offer={c.offer} presets={presets} popularPreset={c.popularPreset ?? null} minTickets={c.minTickets ?? 1} bundles={c.bundles ?? []} soldPercent={c.soldPercent} soldOut={c.status === "sold_out"} open={open} opensAt={opensLater} salesOpen={site.salesOpen} signedIn={!!me} playBlock={me?.playBlock ?? null} />
@@ -194,11 +195,11 @@ const category = isDraw ? (c.tags.includes("cash") ? "Cash" : c.tags.includes("t
 </main>
 {open && <div class="mob" style="height:72px" aria-hidden="true"></div>}
 <script define:vars={{ slug: c.slug, title: c.title, price: c.pricePence }}>
-  window.addEventListener("load", () => window.ggTrack?.("ViewContent", { content_ids: [slug], content_name: title, content_type: "product", value: price / 100, currency: "GBP" }));
-  // The ticket picker re-reads % sold every minute; keep the bar and its words in step.
+  window.addEventListener("load", () => window.cpTrack?.("ViewContent", { content_ids: [slug], content_name: title, content_type: "product", value: price / 100, currency: "GBP" }));
+  // The ticket picker re-reads % sold every minute; keep the bar and its words in step (none when it's hidden).
   window.addEventListener("cp-sold", (e) => {
     const { slug: s, percent } = e.detail || {};
-    if (s !== slug) return;
+    if (s !== slug || percent === null || percent === undefined) return;
     const bar = document.querySelector(`[data-sold-bar="${slug}"] > div`);
     if (bar) bar.style.width = `${percent > 0 ? Math.max(percent, 2) : 0}%`;
     const text = document.querySelector(`[data-sold-text="${slug}"]`);

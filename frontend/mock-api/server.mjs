@@ -40,7 +40,7 @@ const COMPS = [
   comp("c-cracker", "cash-flights", "Cash Flights", "instant", "balloon_pop", "classic", "flights", 5, 22222, 8, "Instant wins"),
   comp("c-scrooge", "big-fish-scratch", "Big Fish Scratch", "instant", "scratch_card", "classic", "bigfish", 49, 33333, 2, "Instant wins"),
   comp("c-lush", "pro-dartboard-bundle", "Pro Dartboard & Surround Bundle", "draw", null, "classic", "board", 59, 5000, 8, "£50 cash alternative", { cashAlternativePence: 5000 }),
-  comp("c-cash", "250-tax-free-cash", "£250 Tax-Free Cash", "draw", null, "classic", "cash", 99, 25000, 14, "Cash prize", { closesAt: iso(now + 20 * 36e5), drawAt: iso(now + 20 * 36e5) }), // ending soon: the red strip
+  comp("c-cash", "250-tax-free-cash", "£250 Tax-Free Cash", "draw", null, "classic", "cash", 99, 25000, 14, "Cash prize", { closesAt: iso(now + 20 * 36e5), drawAt: iso(now + 20 * 36e5), soldPercent: null, maxTickets: null, ticketsLeft: null }), // ending soon: the red strip; % sold and ticket limit hidden (SOW 2.2)
   comp("c-ninja", "tungsten-darts-set", "90% Tungsten Darts Set", "draw", null, "classic", "darts", 79, 15000, 11, "£100 cash alternative", { cashAlternativePence: 10000, basePricePence: 99, offer: { label: "Early Bird", until: null, bonus: { buy: 5, get: 1 } } }),
 ];
 // "Buy X Get Y Free" bundles (live draws): what the server would offer for these two.

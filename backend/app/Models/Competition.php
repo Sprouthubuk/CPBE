@@ -40,6 +40,8 @@ class Competition extends Model
             'skill_options' => 'array',
             'tags' => 'array',
             'featured' => 'boolean',
+            'show_sold_percent' => 'boolean',
+            'show_ticket_limit' => 'boolean',
             'members_only_tier_ids' => 'array',
             'skill_enabled' => 'boolean',
             'bundles_enabled' => 'boolean',

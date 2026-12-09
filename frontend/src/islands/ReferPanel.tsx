@@ -65,7 +65,7 @@ export function VoucherCard({ v, onUsed }: { v: Voucher; onUsed: () => void }) {
               <label key={c.id} className="opt">
                 <input type="radio" name={`v-${v.id}`} checked={pick === c.id} onChange={() => setPick(c.id)} />
                 <img src={c.imageSmall} alt="" width={44} height={44} style={{ borderRadius: 10, objectFit: "cover" }} />
-                <span className="stack" style={{ gap: 2, flex: 1, minWidth: 0 }}><span style={{ fontWeight: 900 }}>{c.title}</span><span className="hint">{c.soldPercent}% sold · closes {ukDate(c.closesAt)}</span></span>
+                <span className="stack" style={{ gap: 2, flex: 1, minWidth: 0 }}><span style={{ fontWeight: 900 }}>{c.title}</span><span className="hint">{c.soldPercent !== null ? `${c.soldPercent}% sold · ` : ""}closes {ukDate(c.closesAt)}</span></span>
               </label>
             ))}
           </div>

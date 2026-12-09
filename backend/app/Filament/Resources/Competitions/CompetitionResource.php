@@ -86,6 +86,11 @@ class CompetitionResource extends Resource
                 FileUpload::make('image')->image()->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->disk('public')->directory('competitions')->imageEditor()->maxSize(4096)->required(),
                 TextInput::make('subtitle')->maxLength(120)->helperText('Under the price, e.g. "£50 cash alternative". Leave empty for instant wins to show the number of prizes.'),
                 Toggle::make('featured')->helperText('Shown first on the home page.'),
+                // SOW 2.2: display only; the cap itself is fixed once published.
+                Toggle::make('show_sold_percent')->label('Show percentage sold')->default(true)
+                    ->helperText('The progress bar and "% sold" on cards and the competition page.'),
+                Toggle::make('show_ticket_limit')->label('Show ticket limit')->default(true)
+                    ->helperText('"Max N" and "N of M left". Hiding either one also hides the tickets-left count.'),
                 TagsInput::make('tags'),
                 Textarea::make('description')->rows(4)->columnSpanFull(),
                 Textarea::make('how_to_play')->rows(3)->columnSpanFull(),

@@ -165,3 +165,17 @@ describe("site-wide rules", () => {
     expect(html).toMatch(/Seed fingerprint/);
   });
 });
+
+describe("display options (SOW 2.2)", () => {
+  it("a competition with its percentage sold and ticket limit hidden shows neither, on its page or its card", async () => {
+    const b = new Browser(site.origin);
+    const page = text((await b.page("/competitions/250-tax-free-cash")).html);
+    expect(page).not.toMatch(/% sold|Max [\d,]+ entries| left\b|null/);
+    expect(page).toContain("Winner picked at random");
+    const list = (await b.page("/competitions")).html;
+    const card = list.slice(list.indexOf("/competitions/250-tax-free-cash"));
+    expect(text(card.slice(0, card.indexOf("</article>")))).not.toMatch(/% sold|MAX [\d,]+| left\b|null/);
+    // Another draw still shows both.
+    expect(text((await b.page("/competitions/pro-dartboard-bundle")).html)).toMatch(/Max [\d,]+ entries/);
+  });
+});

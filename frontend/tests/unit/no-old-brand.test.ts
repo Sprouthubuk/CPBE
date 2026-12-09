@@ -20,7 +20,7 @@ const OLD: [string, RegExp][] = [
   ["old company number", new RegExp(j("1749", "6537"))],
   ["old address", new RegExp(j("Oak", "hanger") + "|" + j("BS11", " 0RJ"), "i")],
   ["old order prefix", new RegExp("\\b(" + j("G", "G") + "|" + j("G", "D") + ")-[A-Z0-9]")],
-  ["old cookie or class prefix", new RegExp("\\b" + j("g", "g") + "[-_][a-z]")],
+  ["old cookie or class prefix", new RegExp("\\b" + j("g", "g") + "([-_][a-z]|[A-Z][a-z])")],
   ["old pink", new RegExp(j("#FF2", "DAA") + "|" + j("255, ?45, ?", "170"), "i")],
   ["old cyan", new RegExp(j("#22E", "6FF") + "|" + j("34, ?230, ?", "255"), "i")],
   ["old yellow", new RegExp(j("#FFF2", "3A") + "|" + j("255, ?242, ?", "58"), "i")],

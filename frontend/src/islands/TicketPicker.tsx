@@ -22,7 +22,7 @@ export interface PickerProps {
   minTickets?: number;
   /** Live draws: the "Buy X Get Y Free" bundles on sale now (only ones that fit). */
   bundles?: Bundle[];
-  soldPercent: number;
+  soldPercent: number | null;
   soldOut: boolean;
   open: boolean;
   /** Set while the competition is scheduled: when entries open. */
@@ -87,7 +87,7 @@ export default function TicketPicker(p: PickerProps) {
         const c = await api<CompetitionDetail>(`/api/competitions/${encodeURIComponent(p.slug)}`);
         setBundles(Array.isArray(c.bundles) ? c.bundles : []);
         setSold({ percent: c.soldPercent ?? 0, out: c.status === "sold_out" });
-        window.dispatchEvent(new CustomEvent("cp-sold", { detail: { slug: p.slug, percent: c.soldPercent ?? 0 } }));
+        window.dispatchEvent(new CustomEvent("cp-sold", { detail: { slug: p.slug, percent: c.soldPercent } }));
       } catch { /* try again next minute */ }
     }, 60000);
     return () => window.clearInterval(t);

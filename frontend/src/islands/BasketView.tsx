@@ -112,7 +112,7 @@ export default function BasketView({ signedIn, vaultCase = false }: { signedIn: 
                 <img src={c.imageSmall} alt="" style={{ width: 52, height: 52, borderRadius: 12, objectFit: "cover", flexShrink: 0 }} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 900, lineHeight: 1.15 }}>{c.title}</div>
-                  <div className="hint">{formatMoney(c.pricePence)} a ticket · {c.soldPercent}% sold</div>
+                  <div className="hint">{formatMoney(c.pricePence)} a ticket{c.soldPercent !== null ? ` · ${c.soldPercent}% sold` : ""}</div>
                 </div>
                 <Svg name="chev" size={18} />
               </a>
