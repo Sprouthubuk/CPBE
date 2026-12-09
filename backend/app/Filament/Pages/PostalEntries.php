@@ -14,6 +14,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -102,6 +103,7 @@ class PostalEntries extends Page implements HasTable
                         ->options(fn () => Competition::query()->published()->where('closes_at', '>', now()->subDays(14))->orderBy('closes_at')->pluck('title', 'id')),
                     FileUpload::make('file')->label('CSV file')->disk('local')->directory('imports')->visibility('private')
                         ->acceptedFileTypes(['text/csv', 'text/plain', 'application/vnd.ms-excel'])->maxSize(2048)->required(),
+                    Toggle::make('again')->label('This exact file was imported before, and it really is a new batch')->default(false),
                 ])
                 ->action(function (array $data, Postal $postal) {
                     $disk = Storage::disk('local');
@@ -109,8 +111,18 @@ class PostalEntries extends Page implements HasTable
                     try {
                         $c = filled($data['competition_id'] ?? null) ? Competition::query()->findOrFail($data['competition_id']) : null;
                         $format = filled($data['format_id'] ?? null) ? PostalImportFormat::query()->findOrFail($data['format_id']) : null;
-                        $r = $postal->importCsv($c, (string) $disk->get($path), auth()->user(), $format);
-                        AdminAction::record(auth()->user(), 'postal.import', (string) $c?->id, null, ['entered' => $r['entered'], 'refused' => $r['refused']]);
+                        $csv = (string) $disk->get($path);
+                        // The same file twice (uploaded again by mistake) would enter every envelope twice.
+                        $hash = hash('sha256', $csv);
+                        $before = AdminAction::query()->where('action', 'postal.import')->where('detail->file', $hash)->latest('id')->first();
+                        if ($before && empty($data['again'])) {
+                            Notification::make()->warning()->title('Already imported')->persistent()
+                                ->body('This exact file was imported on '.$before->created_at->timezone('Europe/London')->format('j M Y, H:i').'. Nothing was entered. If it really is a new batch, tick the box and import it again.')->send();
+
+                            return;
+                        }
+                        $r = $postal->importCsv($c, $csv, auth()->user(), $format);
+                        AdminAction::record(auth()->user(), 'postal.import', (string) $c?->id, null, ['entered' => $r['entered'], 'refused' => $r['refused'], 'file' => $hash]);
                         $why = collect($r['rows'])->where('status', '!=', 'entered')->take(8)->map(fn ($x) => "Row {$x['line']} ({$x['email']}): {$x['reason']}")->implode("\n");
                         Notification::make()->success()->title("{$r['entered']} entered, {$r['refused']} refused")->body($why ?: null)->persistent()->send();
                     } catch (\InvalidArgumentException $e) {
