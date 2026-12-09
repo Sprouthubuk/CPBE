@@ -10,6 +10,7 @@ use App\Models\Dispute;
 use App\Models\LoyaltyProgramme;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\Disputes;
 use App\Services\Loyalty;
 use App\Services\Orders;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
@@ -162,5 +163,21 @@ class DisputesTest extends TestCase
         $this->assertSame(0, $this->wallet()->balances($u)['deposit'], 'what was left is taken back');
         $this->assertTrue((bool) $o->needs_attention, 'the £15 already spent is flagged');
         $this->assertStringContainsString('£15.00', (string) $o->attention_reason);
+    }
+
+    /**
+     * Overnight review: dispute notes can be 1,000 characters, but the admin log's reason holds 300. On MySQL (strict)
+     * saving a long note failed outright. Every admin log line now keeps the first 300 characters.
+     */
+    public function test_a_long_dispute_note_is_saved_and_logged(): void
+    {
+        $o = $this->cardOrder();
+        $admin = $this->adminIn();
+        $d = app(Disputes::class)->log($admin, $o, ['reason' => 'Not recognised']);
+        $note = str_repeat('The bank sent a long explanation. ', 28); // ~950 characters
+        app(Disputes::class)->settle($admin, $d, 'evidence_sent', $note);
+        $this->assertStringStartsWith('The bank sent', (string) $d->refresh()->notes);
+        $logged = (string) AdminAction::query()->where('action', 'dispute.evidence_sent')->value('reason');
+        $this->assertSame(300, mb_strlen($logged));
     }
 }

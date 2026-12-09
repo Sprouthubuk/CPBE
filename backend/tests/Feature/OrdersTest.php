@@ -232,6 +232,18 @@ class OrdersTest extends TestCase
         $this->assertTrue($this->actingAs($u)->getJson('/api/orders/'.$o->number)->assertOk()->json('needsAttention'));
     }
 
+    /**
+     * Overnight review: the ledger's reason holds 120 characters, and an instant win's line is "Instant win · " plus the
+     * prize name (up to 120). On MySQL a long prize name failed the whole payment. Reasons now keep their start.
+     */
+    public function test_a_long_prize_name_never_fails_a_payment(): void
+    {
+        $long = str_repeat('Brand New Premium Gaming Bundle With Extras ', 3); // 132 characters
+        $entry = $this->wallet()->credit($this->player(), 'winnings', 500, 'Instant win · '.mb_substr($long, 0, 120), 'test:long-reason');
+        $this->assertSame(120, mb_strlen($entry->reason));
+        $this->assertStringStartsWith('Instant win · Brand New', $entry->reason);
+    }
+
     /** @return iterable<string, array{0: array<string, mixed>, 1: string}> */
     public static function refusals(): iterable
     {
