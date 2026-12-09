@@ -422,6 +422,12 @@ final class Orders
         if ($wasClosed) {
             $this->fulfilment->flag($order, 'Paid after the order had closed.');
         }
+        // A card payment opened before the player self-excluded, took a break or was put on hold, and finished after.
+        $block = $order->card_pence > 0 ? $this->check->block($order->user()->first()) : null;
+        if (in_array($block, ['self_excluded', 'cool_off', 'on_hold', 'closed'], true)) {
+            $this->fulfilment->flag($order, 'Paid after the player '.['self_excluded' => 'self-excluded', 'cool_off' => 'started a break',
+                'on_hold' => 'was put on hold', 'closed' => 'closed their account'][$block].': consider refunding it.');
+        }
         // The receipt goes once the payment is saved; a mail problem never undoes a payment.
         DB::afterCommit(function () use ($order) {
             try {

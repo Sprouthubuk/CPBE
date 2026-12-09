@@ -211,6 +211,23 @@ class OrdersTest extends TestCase
         $this->assertSame(1000, $this->wallet()->total($u), 'nothing taken for the duplicate');
     }
 
+    /**
+     * Overnight review: a card payment opened before the player self-excluded (or took a break) and finished after
+     * it. The money is taken by then, so the order is confirmed, but a person is told to look at it (Code 1.6).
+     */
+    public function test_a_card_payment_finished_after_self_exclusion_is_flagged_for_a_person(): void
+    {
+        $u = $this->player();
+        $c = $this->competition('draw', ['price_pence' => 100]);
+        $o = $this->buy($u, $c, 5, 'card', false)['order'];
+        $this->actingAs($u)->postJson('/api/me/self-exclude', ['months' => 6])->assertOk();
+        $this->gateway()->settle($o->gateway_ref, 'paid');
+        $o = $this->orders()->syncWithGateway($o->refresh());
+        $this->assertSame('paid', $o->status);
+        $this->assertTrue((bool) $o->needs_attention);
+        $this->assertStringContainsString('self-excluded', (string) $o->attention_reason);
+    }
+
     /** @return iterable<string, array{0: array<string, mixed>, 1: string}> */
     public static function refusals(): iterable
     {
