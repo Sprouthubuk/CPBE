@@ -390,7 +390,7 @@ final class Referrals
     /** Live draws a voucher can go into: on sale, room for its tickets, within the biggest-bundle share and the draw's promo ticket cap. */
     public function drawsFor(Voucher $v, User $user): array
     {
-        return Competition::query()->published()->where('type', 'draw')->orderBy('closes_at')->get()
+        return Competition::query()->published()->where('type', 'draw')->where('closes_at', '>', now())->orderBy('closes_at')->get()
             ->filter(fn (Competition $c) => (! $v->for_competition_id || $v->for_competition_id === $c->id) && $this->state->status($c) === 'live' && $this->state->canBuy($c, $user->ownerRef()) >= $v->tickets
                 && $v->tickets <= Bundles::shareLimit($c) && PromoCap::room($c) >= $v->tickets)
             ->values()->all();
