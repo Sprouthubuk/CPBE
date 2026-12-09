@@ -89,7 +89,15 @@ export const onRequest = defineMiddleware(async (context, next) => {
   } catch (e) {
     // The API didn't answer properly while building the page: the "back soon" page with 503, so browsers, search
     // engines and uptime checks know it's temporary (src/pages/500.astro).
-    if (!(e instanceof ApiFailure) || (e.status < 500 && e.status !== 429)) throw e;
+    if (!(e instanceof ApiFailure)) throw e;
+    // Signed out while the page was being built (the session expired): log in and come back.
+    if (e.status === 401) return context.redirect(`/login?next=${encodeURIComponent(path + context.url.search)}`, 302);
+    // Something the page asked for has gone (a feature switched off a moment ago, say): the usual not-found page.
+    if (e.status === 404) {
+      const gone = await context.rewrite("/404");
+      return new Response(gone.body, { status: 404, headers: gone.headers });
+    }
+    if (e.status < 500 && e.status !== 429) throw e;
     const page = await context.rewrite("/500");
     res = new Response(page.body, { status: 503, headers: page.headers });
     res.headers.set("Retry-After", "30");

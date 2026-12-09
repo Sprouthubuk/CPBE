@@ -556,6 +556,7 @@ export const server = http.createServer(async (req, res) => {
     const [p, how] = broken.split("=");
     if (url.pathname.startsWith(p)) {
       if (how === "hang") return; // never answers
+      if (how === "404" || how === "401") return fail(res, Number(how), how === "404" ? "Not found." : "Unauthenticated.");
       res.writeHead(502, { "Content-Type": "text/html" });
       return res.end("<html><body><h1>502 Bad Gateway</h1></body></html>");
     }

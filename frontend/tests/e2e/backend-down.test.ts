@@ -8,11 +8,13 @@ import { startSite, type Site } from "./harness";
 describe("when the API is down", () => {
   let broken: Site;
   let hanging: Site;
+  let gone: Site;
   beforeAll(async () => {
     broken = await startSite("mock", { broken: "/api/competitions" });
     hanging = await startSite("mock", { broken: "/api/competitions=hang", apiTimeoutMs: 1500 });
+    gone = await startSite("mock", { broken: "/api/competitions=404" });
   }, 60000);
-  afterAll(async () => { await broken.stop(); await hanging.stop(); });
+  afterAll(async () => { await broken.stop(); await hanging.stop(); await gone.stop(); });
 
   it("an HTML error page from nginx gives the visitor a friendly page, not a crash", async () => {
     for (const p of ["/", "/competitions", "/competitions/pro-dartboard-bundle"]) {
@@ -31,6 +33,12 @@ describe("when the API is down", () => {
     expect(res.status).toBe(503);
     expect(Date.now() - t).toBeLessThan(8000);
   }, 20000);
+
+  it("something the page needs that has gone gives the not-found page, not an error", async () => {
+    const res = await fetch(gone.origin + "/competitions");
+    expect(res.status).toBe(404);
+    expect(await res.text()).toContain("This Page Has");
+  });
 
   it("other pages still work", async () => {
     expect((await fetch(broken.origin + "/faq")).status).toBe(200);
