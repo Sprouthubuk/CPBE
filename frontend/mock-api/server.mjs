@@ -243,7 +243,10 @@ const route = (method, pattern, fn) => routes.push({ method, re: new RegExp(`^${
 
 route("GET", "/sanctum/csrf-cookie", (_req, res) => { res.writeHead(204, { "Set-Cookie": `XSRF-TOKEN=${crypto.randomBytes(12).toString("hex")}; Path=/; SameSite=Lax` }); res.end(); });
 route("GET", "/api/health", (_req, res) => send(res, 200, { status: "ok", checks: { database: "ok", scheduler: "ok" } }));
-route("GET", "/api/site", (_req, res) => send(res, 200, { salesOpen: true, minDepositPence: 500, minCardPence: 100, minWithdrawalPence: 2000, maxTopUpPence: 50000, featuredSlug: "treble-twenty-cash-claw", socials: { instagram: "https://instagram.com/example", facebook: "https://facebook.com/groups/example", whatsapp: "https://chat.whatsapp.com/example", tiktok: null }, supportEmail: "hello@example.co.uk", metaPixelId: process.env.MOCK_PIXEL_ID ?? null,
+// SOW 2.1: a test switches the seasonal look on with MOCK_SEASON (startSite's season option).
+const SEASONS = { christmas: { theme: "christmas", colour: "#D7322B", bannerText: "Christmas Competitions Are Live", bannerLink: "/competitions", image: null },
+  black_friday: { theme: "black_friday", colour: "#F5C542", bannerText: "Black Friday Offers Are On", bannerLink: null, image: null } };
+route("GET", "/api/site", (_req, res) => send(res, 200, { season: SEASONS[process.env.MOCK_SEASON] ?? null, salesOpen: true, minDepositPence: 500, minCardPence: 100, minWithdrawalPence: 2000, maxTopUpPence: 50000, featuredSlug: "treble-twenty-cash-claw", socials: { instagram: "https://instagram.com/example", facebook: "https://facebook.com/groups/example", whatsapp: "https://chat.whatsapp.com/example", tiktok: null }, supportEmail: "hello@example.co.uk", metaPixelId: process.env.MOCK_PIXEL_ID ?? null,
   // Both features are on in the mock so the pages can be seen and tested; the real site starts with them off.
   vaultCase: process.env.MOCK_FEATURES === "off" ? null : { available: true, chipsPence: [500, 1000, 2000, 5000], minPence: 500, maxPence: 10000, bonusPct: 10 },
   loyalty: process.env.MOCK_FEATURES !== "off",

@@ -191,3 +191,4 @@ describe("donations (SOW 2.20)", () => {
     expect((await b.page("/competitions/tungsten-darts-set")).html).not.toContain('data-testid="donation"');
   });
 });
+

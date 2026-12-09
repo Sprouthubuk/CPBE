@@ -76,6 +76,8 @@ class PublicController extends Controller
             // Loyalty (SOW 2.11): true while any programme is switched on.
             'loyalty' => LoyaltyProgramme::query()->active()->exists(),
             // SOW 2.16: the announcement bar. Links stay on this site (a path), never elsewhere.
+            // SOW 2.1: the seasonal look the admin has switched on (null when off).
+            'season' => Settings::season(),
             'announcement' => trim((string) Setting::get('announcement_text')) !== '' ? ['text' => mb_substr(trim((string) Setting::get('announcement_text')), 0, 120),
                 'link' => preg_match('#^/(?!/)[A-Za-z0-9/_?=&.-]*$#', (string) Setting::get('announcement_link')) ? Setting::get('announcement_link') : null] : null,
             // SOW 3.3: Google tags set in Settings; the site loads them only after cookie consent.

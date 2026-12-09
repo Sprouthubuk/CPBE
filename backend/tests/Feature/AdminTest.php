@@ -339,4 +339,26 @@ class AdminTest extends TestCase
         config(['mail.default' => 'resend', 'services.resend.key' => 're_test_only']);
         $this->assertSame('resend', (string) app('mail.manager')->mailer('resend')->getSymfonyTransport());
     }
+
+    public function test_every_setting_on_the_settings_page_is_saved(): void
+    {
+        // A field outside the saved form shows but is never saved: every setting must be in it.
+        $this->actingAs($this->admin());
+        $page = Livewire::test(SiteSettings::class);
+        $keys = (new \ReflectionClass(SiteSettings::class));
+        foreach ([...array_keys($keys->getConstant('MONEY')), ...$keys->getConstant('TEXT'), ...$keys->getConstant('FLAGS')] as $k) {
+            if (in_array($k, ['meta_test_event_code'], true) || str_starts_with($k, 'vault_case_') || str_starts_with($k, 'referral_')) {
+                continue; // shown only when their feature is on
+            }
+            $page->assertFormFieldExists($k);
+        }
+
+        Livewire::test(SiteSettings::class)->fillForm([
+            'announcement_text' => 'Christmas draws are live', 'google_gtm_id' => 'GTM-ABC1234', 'weglot_api_key' => 'wg_abcdefghij12345',
+            'vat_pct' => '20', 'draw_stream_default' => 'https://www.facebook.com/brand/live', 'credit_card_monthly_cap_pence' => '200.00',
+            'pricing_target_margin_pct' => '35', 'feature_platform_api' => true,
+        ])->call('save')->assertHasNoFormErrors();
+        $this->assertSame(['Christmas draws are live', 'GTM-ABC1234', 'wg_abcdefghij12345', '20', 'https://www.facebook.com/brand/live', '20000', '35', '1'],
+            array_map(fn ($k) => Setting::get($k), ['announcement_text', 'google_gtm_id', 'weglot_api_key', 'vat_pct', 'draw_stream_default', 'credit_card_monthly_cap_pence', 'pricing_target_margin_pct', 'feature_platform_api']));
+    }
 }

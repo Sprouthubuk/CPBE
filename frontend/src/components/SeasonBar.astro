@@ -1,0 +1,17 @@
+---
+// SOW 2.1: the seasonal banner the admin switches on (Settings → Seasonal Design). Its colour also tints the
+// highlights through --season (Layout sets it). Text colour is picked for contrast with the season's colour.
+import type { Season } from "../lib/types";
+interface Props { s: Season }
+const { s } = Astro.props;
+const hex = s.colour.replace("#", "");
+const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+const ink = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.35 ? "#07090A" : "#FFFFFF";
+const Tag = s.bannerLink ? "a" : "div";
+---
+{s.bannerText && (
+  <Tag class={`season-bar season-${s.theme}`} href={s.bannerLink ?? undefined} data-testid="season-bar" style={`--season:${s.colour};--season-ink:${ink}`}>
+    {s.image && <img src={s.image} alt="" width="40" height="40" loading="lazy" decoding="async" />}
+    <span>{s.bannerText}</span>
+  </Tag>
+)}

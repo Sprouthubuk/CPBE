@@ -10,6 +10,7 @@ const FALLBACK_SITE: SiteInfo = {
   google: null,
   translation: null,
   announcement: null,
+  season: null,
   memberships: false,
   minDepositPence: 500,
   minCardPence: 100,

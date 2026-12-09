@@ -143,6 +143,8 @@ export interface SiteInfo {
   memberships: boolean;
   /** SOW 3.3: Google tags set in the admin (loaded only after cookie consent), or null. */
   google: { gtmId: string | null; ga4Id: string | null; adsId: string | null; adsPurchaseLabel: string | null } | null;
+  /** SOW 2.1: the seasonal look switched on in the admin (Christmas, Black Friday or the Client's own), or null. */
+  season: Season | null;
   /** SOW 2.16: the announcement bar text (and an optional link on this site) set in the admin, or null. */
   announcement: { text: string; link: string | null } | null;
   /** SOW 2.17: the language switcher (Weglot), or null while it isn't set up. */
@@ -518,4 +520,13 @@ export interface Donation {
   perTicketPence: Pence | null;
   milestones: { tickets: number; pence: Pence }[] | null;
   nextMilestone: { tickets: number; pence: Pence } | null;
+}
+
+/** SOW 2.1: a seasonal look. The colour is a #RRGGBB hex, the link a path on this site, the image on this site. */
+export interface Season {
+  theme: "christmas" | "black_friday" | "custom";
+  colour: string;
+  bannerText: string | null;
+  bannerLink: string | null;
+  image: string | null;
 }

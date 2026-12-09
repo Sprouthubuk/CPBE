@@ -856,3 +856,15 @@ a{color:var(--green)}a:hover{color:var(--green-hover)}
 .draw-result .dr-list{list-style:none;margin:0;padding:6px 18px 4px;display:grid;gap:8px}
 .draw-result .dr-list b{color:var(--green)}
 .draw-result .dr-links{display:flex;flex-wrap:wrap;gap:4px 18px;padding:0 18px 12px;margin:0;font-size:14px}
+
+/* SOW 2.1: seasonal designs (Admin → Settings → Seasonal Design). The bar under the top strip, a light pattern for the
+   built-in looks, and the season's colour on a few highlights. Nothing here applies when no season is on. */
+.season-bar{display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding:6px 16px;background:var(--season);color:var(--season-ink,#fff);font-weight:900;font-size:15px;text-align:center;text-decoration:none;letter-spacing:.01em}
+.season-bar img{width:32px;height:32px;border-radius:8px;object-fit:cover;flex:none}
+a.season-bar:hover span{text-decoration:underline}
+.season-christmas{background-image:radial-gradient(circle at 10% 30%,rgba(255,255,255,.35) 0 2px,transparent 3px),radial-gradient(circle at 60% 70%,rgba(255,255,255,.3) 0 1.5px,transparent 2.5px),radial-gradient(circle at 85% 20%,rgba(255,255,255,.35) 0 2px,transparent 3px);background-size:90px 44px}
+.season-black_friday{background-image:repeating-linear-gradient(135deg,rgba(0,0,0,.12) 0 10px,transparent 10px 20px)}
+body[data-season] .hero .vc-badge,body[data-season] .vc-badge.urgent{background:var(--season);color:#fff}
+body[data-season="black_friday"] .hero .vc-badge,body[data-season="black_friday"] .vc-badge.urgent{color:#07090A}
+body[data-season] .eyebrow .live-dot{background:var(--season)}
+@media (prefers-reduced-motion:no-preference){.season-bar span{animation:kf-up .6s var(--ease) both}}
