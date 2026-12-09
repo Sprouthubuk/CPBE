@@ -122,6 +122,53 @@ class FinalSowReportsTest extends TestCase
         $this->get('/admin/reports/export/finished.xlsx?period=all')->assertOk();
     }
 
+    /** SOW 2.14 (9 Dec 2026): graphs as well as figures, before (planner), during (competitions) and after (finished). */
+    public function test_the_dashboards_and_competition_analysis_show_graphs_as_well_as_figures(): void
+    {
+        $live = $this->competition('draw', ['title' => 'Live Graph Draw', 'price_pence' => 100, 'max_tickets' => 1000, 'max_per_person' => 1000, 'prize_cost_pence' => 5000, 'closes_at' => now()->addDays(3)]);
+        $done = $this->competition('draw', ['title' => 'Finished Graph Draw', 'price_pence' => 100, 'max_tickets' => 100, 'max_per_person' => 100, 'prize_cost_pence' => 2000, 'closes_at' => now()->addMinutes(30)]);
+        $this->sale($this->player(), $live, 7);
+        $this->sale($this->player(), $done, 40);
+        $this->travel(1)->hours();
+        $this->adminIn('manager');
+
+        $charts = fn ($html) => substr_count($html, '<svg');
+        $overview = Livewire::test(BusinessReports::class)->set('period', 'all')->html();
+        foreach (['chart-trend', 'chart-company', 'chart-costs'] as $id) {
+            $this->assertStringContainsString('data-testid="'.$id.'"', $overview, $id);
+        }
+        $this->assertStringContainsString('Sales · ', $overview, 'each bar names its own figure');
+        $this->assertStringContainsString('£47', $overview);
+
+        $comp = Livewire::test(BusinessReports::class)->set('tab', 'competitions')->html();
+        foreach (['chart-sell-through', 'chart-profit', 'chart-scenarios'] as $id) {
+            $this->assertStringContainsString('data-testid="'.$id.'"', $comp, $id);
+        }
+        $this->assertStringContainsString('Sold now · Live Graph Draw: 0.7%', $comp);
+
+        $fin = Livewire::test(BusinessReports::class)->set('tab', 'finished')->set('period', 'all')->html();
+        $this->assertStringContainsString('data-testid="chart-finished"', $fin);
+        $this->assertStringContainsString('Revenue · Finished Graph Draw: £40', $fin);
+
+        $cust = Livewire::test(BusinessReports::class)->set('tab', 'customers')->html();
+        $this->assertStringContainsString('data-testid="chart-frequency"', $cust);
+
+        $plan = Livewire::test(PlannerPage::class)->set('load', (string) $live->id)->html();
+        $this->assertStringContainsString('data-testid="chart-planner"', $plan);
+        $this->assertGreaterThan(0, $charts($plan));
+
+        $print = $this->get('/admin/reports/print?period=all')->assertOk()->getContent();
+        $this->assertGreaterThanOrEqual(3, $charts($print));
+        $pdf = $this->get('/admin/reports/print?period=all&pdf=1')->assertOk();
+        $this->assertStringStartsWith('%PDF', $pdf->getContent());
+        if ($dir = getenv('CHART_PREVIEWS')) {
+            file_put_contents($dir.'/report.pdf', $pdf->getContent());
+            foreach (['overview' => $overview, 'competitions' => $comp, 'finished' => $fin, 'planner' => $plan] as $name => $html) {
+                file_put_contents($dir.'/'.$name.'.html', '<body style="font-family:sans-serif;--primary-500:#16a34a;max-width:900px">'.$html);
+            }
+        }
+    }
+
     public function test_every_report_page_says_when_it_was_last_updated(): void
     {
         $this->adminIn('admin');

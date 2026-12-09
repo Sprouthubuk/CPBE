@@ -32,6 +32,9 @@
         @endforeach
     </div>
     <x-filament::section heading="Side by Side">
+        <x-report-chart type="line" label="Profit at each sell-through, for each option" data-testid="chart-planner"
+            :labels="collect($res[0]['levels'])->map(fn ($l) => $l['pct'].'%')->all()"
+            :series="collect($res)->map(fn ($r) => ['name' => $r['name'], 'values' => collect($r['levels'])->pluck('profit')->all()])->all()" />
         <div style="overflow-x:auto"><table style="width:100%;font-size:14px;border-collapse:collapse">
             <tr><th style="{{ $th }}"></th>@foreach ($res as $r)<th style="{{ $th }}">{{ $r['name'] }}</th>@endforeach</tr>
             <tr><td style="{{ $td }}">Break-even</td>@foreach ($res as $r)<td style="{{ $td }}">{{ $r['breakEvenTickets'] !== null ? number_format($r['breakEvenTickets']).' tickets ('.$r['breakEvenPct'].'%)' : 'Never (costs more than a sell-out brings in)' }}</td>@endforeach</tr>

@@ -97,7 +97,7 @@ Route::middleware('web')->group(function () {
         [$from, $to, $pf, $pt] = $r->range($period);
 
         $data = ['period' => $period, 'company' => $r->company($from, $to), 'customers' => $r->customers($from, $to, $pf, $pt),
-            'competitions' => $r->competitions(), 'marketing' => $r->marketing($from, $to), 'headline' => $r->headline()];
+            'competitions' => $r->competitions(), 'marketing' => $r->marketing($from, $to), 'headline' => $r->headline(), 'trend' => $r->trend('day')];
         // SOW 2.14: the summary as a real PDF download (?pdf=1), or the printable page.
         if (request()->boolean('pdf')) {
             return Pdf::loadView('admin.report-print', $data + ['pdf' => true])->setPaper('a4')

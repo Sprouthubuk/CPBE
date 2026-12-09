@@ -74,6 +74,10 @@
                 <div style="{{ $tile }}"><div style="{{ $lab }}">Revenue per entry</div><div style="{{ $big }}">{{ $m($c['effectivePerTicket']) }}</div><div style="{{ $lab }}">paid, free and bonus entries</div></div>
                 <div style="{{ $tile }}"><div style="{{ $lab }}">VAT</div><div style="{{ $big }}">{{ $c['vatPct'] ? $m($c['vat']) : 'None' }}</div><div style="{{ $lab }}">{{ $c['vatPct'] ? $c['vatPct'].'% included in prices' : 'set a rate in Settings if registered' }}</div></div>
             </div>
+            <x-report-chart type="bar" label="This period against the previous period" data-testid="chart-company" style="margin-top:14px" :height="180"
+                :labels="['Gross sales', 'Net revenue', 'Gross profit', 'Costs', 'Profit']"
+                :series="[['name' => 'This period', 'values' => [$c['grossSales'], $c['netRevenue'], $c['grossProfit'], $c['totalCosts'], $c['profit']]],
+                          ['name' => 'Previous period', 'values' => [$p['grossSales'], $p['netRevenue'], $p['grossProfit'], $p['totalCosts'], $p['profit']]]]" />
             <div style="{{ $lab }};margin-top:8px">These are actual results for the period. Forecasts are on the Competitions tab and in the At Risk list.</div>
             @if ($c['missingCosts'])
                 <div style="margin-top:12px;padding:10px 12px;border:1px solid rgba(245,158,11,.5);border-radius:10px" data-testid="missing-costs">
@@ -88,6 +92,7 @@
                     @foreach ($c['entryDetail'] as $label => $n)<tr><td style="{{ $td }};padding-left:14px;opacity:.8">of which: {{ $label }}</td><td style="{{ $td }};text-align:right;opacity:.8">{{ number_format($n) }}</td></tr>@endforeach</table>
             </x-filament::section>
             <x-filament::section heading="Costs" description="Payment fees are estimated; entered costs are marked actual, estimated or forecast.">
+                <x-report-chart type="hbar" label="Costs by type" data-testid="chart-costs" :width="440" :labels="array_keys($c['costs'])" :series="[['name' => 'Costs', 'values' => array_values($c['costs'])]]" />
                 <table style="width:100%;font-size:14px;border-collapse:collapse">@foreach ($c['costs'] as $label => $n)<tr><td style="{{ $td }}">{{ $label }}</td><td style="{{ $td }};text-align:right">{{ $m($n) }}</td></tr>@endforeach
                     <tr><td style="{{ $td }}">of which actual / estimated / forecast</td><td style="{{ $td }};text-align:right">{{ $m($c['costBasis']['actual']) }} / {{ $m($c['costBasis']['estimated']) }} / {{ $m($c['costBasis']['forecast']) }}</td></tr></table>
             </x-filament::section>
@@ -98,13 +103,8 @@
                     <x-filament::button size="xs" :color="$trend === $key ? 'primary' : 'gray'" wire:click="$set('trend', '{{ $key }}')">{{ $label }}</x-filament::button>
                 @endforeach
             </div>
-            @php($max = max(1, max($d['trend'])))
-            <div style="display:flex;align-items:flex-end;gap:2px;height:140px" role="img" aria-label="Sales trend">
-                @foreach ($d['trend'] as $label => $v)
-                    <div title="{{ $label }}: {{ $m($v) }}" style="flex:1;background:rgba(var(--primary-500),.85);min-height:1px;height:{{ max(1, round($v * 100 / $max)) }}%"></div>
-                @endforeach
-            </div>
-            <div style="display:flex;justify-content:space-between;{{ $lab }}"><span>{{ array_key_first($d['trend']) }}</span><span>{{ array_key_last($d['trend']) }}</span></div>
+            <x-report-chart type="bar" label="Sales trend" data-testid="chart-trend" :labels="array_keys($d['trend'])" :series="[['name' => 'Sales', 'values' => array_values($d['trend'])]]" />
+            <div style="{{ $lab }}">Paid ticket orders, UK time. Hover a bar for its figure.</div>
         </x-filament::section>
         @if ($d['atRisk']->isNotEmpty())
             <x-filament::section heading="At Risk" description="Forecast to finish below break-even at the current sales speed.">
@@ -126,6 +126,16 @@
         @endif
     @elseif ($tab === 'competitions')
         <x-filament::section heading="Competitions" :description="'Live, upcoming and closed in the last 14 days. Forecasts use the last 24 hours’ sales speed. Pace compares tickets sold with the saved plan (Profit Planner → Save as plan). For target margin: tickets needed at today’s revenue per ticket for a '.\App\Models\Setting::int('pricing_target_margin_pct').'% margin, and the average price the rest of the forecast sales would need. To try a different price, prize or promotion, load the competition into the Profit Planner.'">
+            @php($chartRows = $d['competitions']->take(12))
+            @if ($chartRows->isNotEmpty())
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px" data-testid="competition-charts">
+                    <x-report-chart type="bar" label="Sold now against the forecast at the close" :money="false" suffix="%" data-testid="chart-sell-through" :width="440"
+                        :labels="$chartRows->pluck('title')->all()" :series="[['name' => 'Sold now', 'values' => $chartRows->pluck('soldPct')->all()], ['name' => 'Forecast at close', 'values' => $chartRows->pluck('forecastPct')->all()]]" />
+                    <x-report-chart type="bar" label="Profit so far against forecast profit" data-testid="chart-profit" :width="440"
+                        :labels="$chartRows->pluck('title')->all()" :series="[['name' => 'Profit so far', 'values' => $chartRows->pluck('profitSoFar')->all()], ['name' => 'Forecast profit', 'values' => $chartRows->pluck('forecastProfit')->all()]]" />
+                </div>
+                @if ($d['competitions']->count() > 12)<div style="{{ $lab }};margin-bottom:8px">The graphs show the first 12; every competition is in the table.</div>@endif
+            @endif
             <div style="overflow-x:auto"><table style="width:100%;font-size:13px;border-collapse:collapse;min-width:980px">
                 <tr>@foreach (['Competition', 'Status', 'Sold', 'Left', 'Revenue', 'Per entry', 'Tickets/hour', 'Forecast sold', 'Sell-out', 'Forecast revenue', 'Prize cost', 'Break-even', 'Profit so far', 'Forecast profit', 'Pace vs plan', 'Forecast vs plan', 'For target margin'] as $h)<th style="{{ $th }}">{{ $h }}</th>@endforeach</tr>
                 @forelse ($d['competitions'] as $r)
@@ -145,6 +155,11 @@
                 @endforelse
             </table></div>
             <h3 style="margin:16px 0 6px;font-weight:600">Profit At Each Sell-Through</h3>
+            @if ($d['competitions']->isNotEmpty())
+                <x-report-chart type="line" label="Profit at each sell-through" data-testid="chart-scenarios" :labels="['30%', '40%', '50%', '60%', '70%', '80%', '90%', '100%']"
+                    :series="$d['competitions']->take(6)->map(fn ($r) => ['name' => $r['title'], 'values' => array_values($r['scenarios'])])->all()" />
+                @if ($d['competitions']->count() > 6)<div style="{{ $lab }};margin-bottom:8px">The graph shows the first six; every competition is in the table.</div>@endif
+            @endif
             <div style="overflow-x:auto"><table style="width:100%;font-size:13px;border-collapse:collapse;min-width:760px" data-testid="scenarios">
                 <tr><th style="{{ $th }}">Competition</th>@foreach ([30, 40, 50, 60, 70, 80, 90, 100] as $s)<th style="{{ $th }}">{{ $s }}%</th>@endforeach</tr>
                 @foreach ($d['competitions'] as $r)<tr><td style="{{ $td }}">{{ $r['title'] }}</td>@foreach ($r['scenarios'] as $v)<td style="{{ $td }};{{ $v < 0 ? 'color:#ef4444' : '' }}">{{ $m($v) }}</td>@endforeach</tr>@endforeach
@@ -153,6 +168,16 @@
         </x-filament::section>
     @elseif ($tab === 'finished')
         <x-filament::section heading="Finished Competitions" :description="'Closed in: '.\App\Services\Reports::PERIODS[$period].'. Choose All time to review any earlier competition. Costs: prizes (instant wins as actually won), estimated payment fees and costs entered against the competition.'">
+            @php($fin = collect($d['finished'])->take(12)->reverse()->values())
+            @if ($fin->isNotEmpty())
+                <x-report-chart type="bar" label="Revenue, costs and profit for each finished competition" data-testid="chart-finished" :labels="$fin->pluck('title')->all()"
+                    :series="[['name' => 'Revenue', 'values' => $fin->pluck('revenue')->all()],
+                              ['name' => 'Costs', 'values' => $fin->map(fn ($r) => $r['prizes'] + $r['fees'] + $r['otherCosts'])->all()],
+                              ['name' => 'Profit', 'values' => $fin->pluck('profit')->all()]]" />
+                <x-report-chart type="line" label="Margin of each finished competition" :money="false" suffix="%" data-testid="chart-finished-margin" :height="160" :labels="$fin->pluck('title')->all()"
+                    :series="[['name' => 'Margin', 'values' => $fin->pluck('marginPct')->all()]]" />
+                @if (count($d['finished']) > 12)<div style="{{ $lab }};margin-bottom:8px">The graphs show the latest 12; every competition is in the table.</div>@endif
+            @endif
             <div style="overflow-x:auto"><table style="width:100%;font-size:13px;border-collapse:collapse;min-width:1100px" data-testid="finished">
                 <tr>@foreach (['Competition', 'Closed', 'Sold', 'Revenue', 'Prizes', 'Fees', 'Other costs', 'Gross profit', 'Profit', 'Margin', 'Against plan', 'Margin vs earlier'] as $h)<th style="{{ $th }}">{{ $h }}</th>@endforeach</tr>
                 @forelse ($d['finished'] as $r)
@@ -181,9 +206,11 @@
         </x-filament::section>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px" data-testid="customer-detail">
             <x-filament::section heading="Purchase Frequency" :description="'Orders per buyer in the period: '.($c['ordersPerBuyer'] ?? '—')">
+                <x-report-chart type="bar" label="Purchase frequency" :money="false" data-testid="chart-frequency" :height="160" :labels="array_keys($c['frequency'])" :series="[['name' => 'Buyers', 'values' => array_values($c['frequency'])]]" />
                 <table style="width:100%;font-size:14px;border-collapse:collapse">@foreach ($c['frequency'] as $label => $n)<tr><td style="{{ $td }}">{{ $label }}</td><td style="{{ $td }};text-align:right">{{ number_format($n) }}</td></tr>@endforeach</table>
             </x-filament::section>
             <x-filament::section heading="Since Their Last Order" description="Players who have bought before.">
+                <x-report-chart type="bar" label="Time since their last order" :money="false" data-testid="chart-lapsed" :height="160" :labels="array_keys($c['lapsed'])" :series="[['name' => 'Players', 'values' => array_values($c['lapsed'])]]" />
                 <table style="width:100%;font-size:14px;border-collapse:collapse">@foreach ($c['lapsed'] as $label => $n)<tr><td style="{{ $td }}">{{ $label }}</td><td style="{{ $td }};text-align:right">{{ number_format($n) }}</td></tr>@endforeach</table>
             </x-filament::section>
             <x-filament::section heading="Referrals">
