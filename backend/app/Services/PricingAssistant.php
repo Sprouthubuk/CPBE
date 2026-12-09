@@ -169,9 +169,12 @@ final class PricingAssistant
             if ($c->ended_at !== null || ($c->closes_at !== null && $c->closes_at->isPast())) {
                 throw new \DomainException('This competition has closed, so its price can no longer change.');
             }
+            // First matching rule wins, so the approved one goes first. "sort" can't be negative (unsigned on MySQL),
+            // so the others move down one place instead.
+            $c->priceRules()->increment('sort');
             $rule = $c->priceRules()->create([
                 'name' => mb_substr(trim((string) ($label ?: $rec->offer_label ?: 'Special Offer')), 0, 60),
-                'is_active' => true, 'sort' => ((int) $c->priceRules()->min('sort')) - 1, 'trigger' => 'always',
+                'is_active' => true, 'sort' => 0, 'trigger' => 'always',
                 'price_pence' => $rec->action === 'change_price' ? $rec->price_pence : null,
                 'bonus_buy' => $rec->action === 'add_bonus' ? $rec->bonus_buy : null,
                 'bonus_get' => $rec->action === 'add_bonus' ? $rec->bonus_get : null,

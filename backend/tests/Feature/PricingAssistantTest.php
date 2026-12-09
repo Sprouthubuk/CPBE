@@ -63,6 +63,8 @@ class PricingAssistantTest extends TestCase
         $rule = app(PricingAssistant::class)->approve($rec, $admin, 'Flash Sale', 'Agreed');
         $now = app(PriceRules::class)->now($c->refresh()->load('priceRules'));
         $this->assertSame([150, 'Flash Sale', $rule->id], [$now['unitPence'], $now['label'], $now['ruleId']], 'it goes above the existing rules');
+        // The sort column can't hold a negative number on MySQL (the live database): the others move down instead.
+        $this->assertSame(['Flash Sale' => 0, 'Early Bird' => 1], $c->priceRules()->orderBy('sort')->pluck('sort', 'name')->map(fn ($v) => (int) $v)->all());
         $this->assertSame('approved', $rec->refresh()->status);
         $this->assertTrue(AdminAction::query()->where('action', 'pricing.recommendation_approved')->exists());
         $this->expectException(\DomainException::class);

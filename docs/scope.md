@@ -42,8 +42,8 @@ built but switched off until bought.
 | 2.7 | Postal entries count towards the maximum | Verity shares the ticket pool | Built |
 | — | A live connection to a provider's systems (SOW 4: out of scope) | `/api/webhooks/postal` exists but answers 404 unless `POSTAL_PROVIDER_TOKEN` is set | Out of scope: leave unset unless quoted |
 | 2.8 | Daily, weekly, monthly limits, cool-off, self-exclusion; enforced at checkout | `PlayCheck`, `/account/safer-play` | Built |
-| 2.8 | Date of birth and 18+ at sign-up; under-18 winners void | Registration; ID checks | Built |
-| 2.9 | Winners upload photo ID; admin approves/rejects with a note; fulfilment tracked | `/account/verify-id`, ID Checks, Prize Claims | Built |
+| 2.8 | Date of birth and 18+ at sign-up; under-18 winners void | Registration; ID Checks; Prize Claims → Void (logged); withdrawals need approved ID | Built |
+| 2.9 | Winners upload photo ID; admin approves/rejects with a note; fulfilment tracked | `/account/verify-id`, ID Checks, Prize Claims ("Mark sent" only after the ID is approved) | Built |
 | 2.9 | Public winners page: photo, first name and initial, prize, draw date | `/winners`, Winner Photos (photo only with consent) | Built |
 | 2.10 | Accounts: sign up, log in, reset; tickets, orders, wallet, loyalty, referrals, memberships, postal reference, safer play, details | `/account/*` | Built |
 | 2.11 | Loyalty programmes: points per £1, bonus events (sign-up, birthday, competition), tiers, expiry, rewards (credit, free/bonus entries, custom), basket estimate, admin adjust, reporting | `App\Services\Loyalty`, Admin → Loyalty | Built |
@@ -112,8 +112,8 @@ built but switched off until bought.
 1. **Instant-win CSV.** "Set in advance or uploaded by CSV": Verity sets winning tickets in advance from a committed
    seed and publishes them, which is what makes the draw provable. A CSV naming ticket numbers would mean we chose
    the winners, so the CSV imports the prize table instead. Agree this reading with the Client.
-2. **Postal CSV format.** `email,received_at`, or `reference,received_at[,id]`. Once the Client picks a provider, map
-   its export to these columns: `Postal::importCsv`.
+2. **Postal CSV format.** Without a saved format: `email,received_at`, or `reference,received_at[,id]`. Once the
+   Client picks a provider, save its layout once in Admin → Postal File Formats; no code change is needed.
 3. **Early access** (memberships) applies to competitions published after a tier with early access exists, because
    Verity's opening time is fixed at publish.
 4. **Maximum tickets** never change after publish (rule locking, SOW 2.2); staged release in the offer rules holds

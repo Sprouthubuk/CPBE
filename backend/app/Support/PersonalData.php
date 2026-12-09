@@ -40,7 +40,7 @@ final class PersonalData
             'id_checks' => IdCheck::query()->where('user_id', $u->id)->orderBy('id')->get()
                 ->map(fn ($c) => array_diff_key($c->attributesToArray(), array_flip(['photo_path', 'address_path'])) + ['documents_held' => array_values(array_filter([$c->photo_path ? 'photo ID' : null, $c->address_path ? 'proof of address' : null]))])->all(),
             'prize_claims' => $rows(PrizeClaim::query()->where('user_id', $u->id)->orderBy('id')),
-            'spend_limits' => $rows(SpendLimit::query()->where('user_id', $u->id)->orderBy('id')),
+            'spend_limits' => $rows(SpendLimit::query()->where('user_id', $u->id)), // one row per player, keyed by user_id (no id column)
             'loyalty_points' => $rows(LoyaltyEntry::query()->where('user_id', $u->id)->orderBy('id')),
             'memberships' => $rows(Membership::query()->where('user_id', $u->id)->orderBy('id')),
             'referrals' => $rows(Referral::query()->where(fn ($query) => $query->where('referrer_id', $u->id)->orWhere('friend_id', $u->id))->orderBy('id')),
