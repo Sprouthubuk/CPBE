@@ -2,11 +2,15 @@
 
 namespace App\Providers;
 
+use App\Models\StaffLogin;
+use App\Models\User;
 use App\Payments\CashflowsGateway;
 use App\Payments\FakeGateway;
 use App\Payments\PaymentGateway;
 use App\Services\Fulfilment;
 use App\Services\WebhookEvents;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -50,6 +54,15 @@ class AppServiceProvider extends ServiceProvider
         // Instant wins are paid in the order's own transaction; this catches any played elsewhere. Idempotent.
         Event::listen(InstantWinRevealed::class, fn (InstantWinRevealed $e) => app(Fulfilment::class)->awardInstantWin($e->winner));
         Event::listen(WinnerDrawn::class, fn (WinnerDrawn $e) => app(Fulfilment::class)->recordDrawWin($e->winner));
+        // SOW 2.16: a log of each staff login and logout, with the time (players' sign-ins aren't logged here).
+        $staffLog = function (string $event, $user) {
+            if ($user instanceof User && ($user->is_admin || $user->is_staff)) {
+                StaffLogin::query()->create(['user_id' => $user->id, 'event' => $event, 'ip' => request()->ip(),
+                    'user_agent' => mb_substr((string) request()->userAgent(), 0, 255)]);
+            }
+        };
+        Event::listen(Login::class, fn (Login $e) => $staffLog('login', $e->user));
+        Event::listen(Logout::class, fn (Logout $e) => $staffLog('logout', $e->user));
         WebhookEvents::register();
 
         $site = rtrim((string) config('app.frontend_url'), '/');

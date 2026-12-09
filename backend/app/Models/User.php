@@ -49,6 +49,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
             'marketing_sms_consent_at' => 'datetime',
             'win_notifications' => 'boolean',
             'is_admin' => 'boolean',
+            'admin_permissions' => 'array',
             'is_staff' => 'boolean',
             'id_verified_at' => 'datetime',
             'on_hold_at' => 'datetime',

@@ -1,5 +1,7 @@
 @php
     $d = $this->data();
+    // SOW 2.16: someone who can see reports but not players (figures only) sees no names or emails here.
+    $people = \App\Support\Roles::allows('players');
     $m = fn ($p) => $p === null ? '—' : ($p < 0 ? '−' : '').'£'.number_format(abs($p) / 100, 2);
     $pct = fn ($v) => $v === null ? '—' : $v.'%';
     $delta = function ($now, $before) { if (! $before) return null; $c = round(($now - $before) * 100 / abs($before), 1); return ($c >= 0 ? '+' : '').$c.'%'; };
@@ -14,9 +16,11 @@
     {{-- Amendment 3: near real time. The figures refresh every minute and say when they were worked out. --}}
     <div wire:poll.60s style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;{{ $lab }}">
         <span data-testid="as-of">Live figures · updated {{ now('Europe/London')->format('H:i:s') }} UK time · refreshes every minute</span>
+@if ($people)
         <form method="get" action="/admin/users" style="display:flex;gap:6px">
             <input name="tableSearch" placeholder="Find a player (email or name)" aria-label="Find a player" style="border-radius:8px;padding:6px 10px;background:transparent;border:1px solid rgba(127,127,127,.4)">
         </form>
+        @endif
         <form method="get" action="/admin/orders" style="display:flex;gap:6px">
             <input name="tableSearch" placeholder="Find an order (CP-…)" aria-label="Find an order" style="border-radius:8px;padding:6px 10px;background:transparent;border:1px solid rgba(127,127,127,.4)">
         </form>
@@ -193,7 +197,7 @@
         </x-filament::section>
         <x-filament::section heading="High-Value Players" description="The ten biggest spenders in the period (real money).">
             <table style="width:100%;font-size:14px;border-collapse:collapse"><tr>@foreach (['Player', 'Orders', 'Spend'] as $h)<th style="{{ $th }}">{{ $h }}</th>@endforeach</tr>
-            @forelse ($c['topPlayers'] as $r)<tr><td style="{{ $td }}"><a href="{{ \App\Filament\Resources\Users\UserResource::getUrl('edit', ['record' => $r['id']]) }}" style="text-decoration:underline">{{ $r['name'] ?: $r['email'] }}</a></td><td style="{{ $td }}">{{ $r['orders'] }}</td><td style="{{ $td }}">{{ $m($r['spend']) }}</td></tr>
+            @forelse ($c['topPlayers'] as $r)<tr><td style="{{ $td }}">@if ($people)<a href="{{ \App\Filament\Resources\Users\UserResource::getUrl('edit', ['record' => $r['id']]) }}" style="text-decoration:underline">{{ $r['name'] ?: $r['email'] }}</a>@else Player {{ $loop->iteration }}@endif</td><td style="{{ $td }}">{{ $r['orders'] }}</td><td style="{{ $td }}">{{ $m($r['spend']) }}</td></tr>
             @empty <tr><td style="{{ $td }}" colspan="3">No sales in this period.</td></tr> @endforelse</table>
         </x-filament::section>
         <x-filament::section heading="Cohorts" description="Players by the month they joined, and the share who bought in each month after.">

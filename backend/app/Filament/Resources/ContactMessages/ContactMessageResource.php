@@ -80,13 +80,13 @@ class ContactMessageResource extends Resource
             ]),
             Section::make('Response')->columns(2)->components([
                 TextEntry::make('response')->columnSpanFull()->placeholder('No response yet'),
-                TextEntry::make('responder.name')->label('By')->placeholder('—'),
+                TextEntry::make('responder.email')->label('By')->formatStateUsing(fn (ContactMessage $record) => $record->responder?->getFilamentName() ?: $record->responder?->email)->placeholder('—'),
                 TextEntry::make('responded_at')->label('Sent')->formatStateUsing(fn ($state, ContactMessage $record) => self::when($record->responded_at))->placeholder('—'),
             ]),
             Section::make('Notes')->components([
                 RepeatableEntry::make('notes')->hiddenLabel()->placeholder('No notes yet')->columns(3)->schema([
                     TextEntry::make('note')->columnSpan(2),
-                    TextEntry::make('admin.name')->label('By')->formatStateUsing(fn ($state, $record) => $state.' · '.self::when($record->created_at)),
+                    TextEntry::make('admin.email')->label('By')->formatStateUsing(fn ($state, $record) => ($record->admin?->getFilamentName() ?: $state).' · '.self::when($record->created_at)),
                 ]),
             ]),
         ]);
