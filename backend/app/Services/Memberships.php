@@ -9,6 +9,7 @@ use App\Models\MembershipTier;
 use App\Models\Order;
 use App\Models\User;
 use App\Models\Voucher;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -80,18 +81,25 @@ class Memberships
     public function join(User $user, MembershipTier $tier, string $payWith): Order
     {
         $this->assertCanPay($user);
-        if ($this->current($user)) {
-            throw new RefusedException('You already have a membership. Change it from your account.', 'membership_exists');
-        }
         if ($why = $this->ineligible($user, $tier)) {
             throw new RefusedException($why, 'membership_ineligible');
         }
-        $this->assertWallet($user, $payWith, $tier->price_pence);
-        // An earlier unpaid attempt is replaced.
-        Membership::query()->where('user_id', $user->id)->where('status', 'pending')->update(['status' => 'cancelled', 'ended_at' => now(), 'end_reason' => 'never paid']);
-        $m = Membership::query()->create(['user_id' => $user->id, 'membership_tier_id' => $tier->id, 'status' => 'pending', 'pay_with' => $payWith]);
+        // Under the player's lock, so a double tap can't join (and pay from the wallet) twice: the second waits, then
+        // finds the first membership. A wallet join is paid inside the same lock; a card join waits for its page.
+        $joined = DB::transaction(function () use ($user, $tier, $payWith) {
+            $this->wallet->lock($user->id);
+            if ($this->current($user)) {
+                throw new RefusedException('You already have a membership. Change it from your account.', 'membership_exists');
+            }
+            $this->assertWallet($user, $payWith, $tier->price_pence);
+            // An earlier unpaid attempt is replaced.
+            Membership::query()->where('user_id', $user->id)->where('status', 'pending')->update(['status' => 'cancelled', 'ended_at' => now(), 'end_reason' => 'never paid']);
+            $m = Membership::query()->create(['user_id' => $user->id, 'membership_tier_id' => $tier->id, 'status' => 'pending', 'pay_with' => $payWith]);
 
-        return $this->orders->membershipPayment($user, $m, $tier, $tier->price_pence, 'join', $payWith);
+            return $payWith === 'wallet' ? $this->orders->membershipPayment($user, $m, $tier, $tier->price_pence, 'join', 'wallet') : $m;
+        });
+
+        return $joined instanceof Order ? $joined : $this->orders->membershipPayment($user, $joined, $tier, $tier->price_pence, 'join', $payWith);
     }
 
     /**
