@@ -12,6 +12,7 @@ use App\Services\Fulfilment;
 use App\Services\Orders;
 use App\Services\PlayCheck;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -181,6 +182,33 @@ class OrdersTest extends TestCase
         $this->assertSame($a['order']->id, $b['order']->id);
         $this->assertSame(900, $this->wallet()->total($u));
         $this->assertSame(1, Order::query()->count());
+    }
+
+    /**
+     * Bug (overnight review): a double tap sends the same request twice at once. Both passed the "already made?"
+     * check before either was saved, so the second hit the unique index and the player saw a server error. Now
+     * the second, waiting on the wallet lock, finds the first and answers with it.
+     */
+    public function test_the_same_request_arriving_twice_at_once_answers_with_one_order(): void
+    {
+        $u = $this->player();
+        $this->topUp($u, 1000);
+        $c = $this->competition('draw');
+        $other = null;
+        // Stand-in for the other request: it saves its order just after this one checked, before this one saves.
+        $done = false;
+        // Stand-in for the other request: it saves its order just after this one has looked for it and found none.
+        DB::listen(function ($q) use (&$other, &$done, $u) {
+            if (! $done && str_contains($q->sql, '"request_id"') && in_array('double-tap', $q->bindings, true)) {
+                $done = true;
+                $other = Order::query()->forceCreate(['number' => Order::newNumber('CP'), 'user_id' => $u->id, 'order_type' => 'tickets',
+                    'status' => 'pending_payment', 'total_pence' => 100, 'card_pence' => 100, 'request_id' => 'double-tap', 'gateway_url' => 'https://pay.example/x']);
+            }
+        });
+        $r = $this->buy($u, $c, 4, rid: 'double-tap');
+        $this->assertSame($other->id, $r['order']->id);
+        $this->assertSame(1, Order::query()->where('request_id', 'double-tap')->count());
+        $this->assertSame(1000, $this->wallet()->total($u), 'nothing taken for the duplicate');
     }
 
     /** @return iterable<string, array{0: array<string, mixed>, 1: string}> */

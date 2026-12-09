@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\VaultCase;
 use App\Notifications\OrderReceipt;
 use App\Payments\PaymentGateway;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -45,7 +46,28 @@ final class Orders
         $this->check->assertAllowed($user);
         self::assertLimitsOffered($user);
 
-        $order = DB::transaction(function () use ($user, $lines, $payWith, $useWallet, $promoCode, $requestId) {
+        try {
+            $order = $this->checkoutInTransaction($user, $lines, $payWith, $useWallet, $promoCode, $requestId);
+        } catch (UniqueConstraintViolationException $e) {
+            // The same request twice at once (a double tap): the other one saved first. Answer with its order;
+            // everything this one did was rolled back.
+            $existing = Order::query()->where('user_id', $user->id)->where('request_id', $requestId)->first();
+            if (! $existing) {
+                throw $e;
+            }
+
+            return $this->result($existing);
+        }
+        if ($order->status === 'created') {
+            $this->openPaymentPage($order, $user);
+        }
+
+        return $this->result($order->refresh());
+    }
+
+    private function checkoutInTransaction(User $user, array $lines, string $payWith, bool $useWallet, ?string $promoCode, string $requestId): Order
+    {
+        return DB::transaction(function () use ($user, $lines, $payWith, $useWallet, $promoCode, $requestId) {
             $this->wallet->lock($user->id);
             // One buyer at a time per competition, so two orders can't both take the last tickets.
             Competition::query()->whereIn('id', collect($lines)->pluck('competitionId')->unique()->sort()->values())->orderBy('id')->lockForUpdate()->get(['id']);
@@ -103,12 +125,6 @@ final class Orders
 
             return $order;
         });
-
-        if ($order->status === 'created') {
-            $this->openPaymentPage($order, $user);
-        }
-
-        return $this->result($order->refresh());
     }
 
     /**
