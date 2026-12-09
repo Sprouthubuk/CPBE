@@ -107,7 +107,7 @@ class SiteSettings extends Page
                 TextInput::make('meta_test_event_code')->label('Meta test event code')->regex('/^[A-Za-z0-9]{4,20}$/')
                     ->helperText('From Events Manager → Test events (e.g. TEST12345). While set, server events show in Test events instead of counting in your ads. Clear it before ads go live.'),
             ]),
-            Section::make('Vault Case')->description('Darts-case basket builder for live draws. Off until you switch it on; prices are always the competition page prices.')->columns(3)->collapsible()->components([
+            Section::make('Vault Case')->description('Basket builder for live draws (it still has the old build’s darts wording: reword before switching on). Off until you switch it on; prices are always the competition page prices.')->columns(3)->collapsible()->components([
                 Toggle::make('feature_vault_case')->label('Vault Case on')->columnSpanFull()
                     ->helperText('Shows the home page section, /vault-case and the small links. It only appears when at least two live draws can go in a box.'),
                 TextInput::make('vault_case_chips')->label('Budget buttons (pence, comma separated)')->regex('/^\d{3,6}(,\d{3,6}){0,5}$/')->required()->columnSpan(2),

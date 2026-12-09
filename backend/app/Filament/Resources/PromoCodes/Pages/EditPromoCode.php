@@ -13,7 +13,8 @@ class EditPromoCode extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            DeleteAction::make(),
+            // A code people have used stays on record: switch it off ("Active") instead.
+            DeleteAction::make()->visible(fn () => (int) $this->record->uses === 0),
         ];
     }
 }

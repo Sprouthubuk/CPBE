@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\RefusedException;
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -22,6 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: ['127.0.0.1', '::1']);
         // Meta's own cookies and the cookie-banner choice are written in the browser, so they aren't encrypted.
         $middleware->encryptCookies(except: ['_fbp', '_fbc', 'cp_consent', 'cp_src', 'cp_vid']);
+        // Clickjacking and sniffing protection on the admin and API, whatever nginx is set to.
+        $middleware->append(SecurityHeaders::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Errors go to Sentry when SENTRY_LARAVEL_DSN is set (nothing is sent without it). Refusals a player

@@ -3,7 +3,7 @@ import { gameName } from "../../lib/gameLabels";
 import Layout from "../../layouts/Layout.astro";
 import CompCard from "../../components/CompCard.astro";
 import Countdown from "../../components/Countdown.astro";
-import Dartboard from "../../components/Dartboard.astro";
+import Backdrop from "../../components/Backdrop.astro";
 import PostalBox from "../../components/PostalBox.astro";
 import Icon from "../../components/Icon.astro";
 import TicketPicker from "../../islands/TicketPicker";
@@ -44,7 +44,7 @@ const category = isDraw ? (c.tags.includes("cash") ? "Cash" : c.tags.includes("t
   <div class="pdp">
     <div class="pdp-media cp-in">
       <div class={`pdp-hero cp-tilt ${isDraw ? "" : "vc-tile"}`} style={isDraw ? undefined : "border-color:var(--brand-green)"}>
-        {isDraw ? <Dartboard class="vc-board" spin /> : <svg class="vc-stripes" viewBox="0 0 120 120" aria-hidden="true" preserveAspectRatio="none"><polygon points="60,120 85,40 98,40 73,120" fill="#1B9A47" opacity=".55"></polygon><polygon points="78,120 103,40 116,40 91,120" fill="#1B9A47" opacity=".8"></polygon><polygon points="96,120 121,40 134,40 109,120" fill="#2FD36B"></polygon></svg>}
+        {isDraw ? <Backdrop class="vc-board" spin /> : <svg class="vc-stripes" viewBox="0 0 120 120" aria-hidden="true" preserveAspectRatio="none"><polygon points="60,120 85,40 98,40 73,120" fill="#1B9A47" opacity=".55"></polygon><polygon points="78,120 103,40 116,40 91,120" fill="#1B9A47" opacity=".8"></polygon><polygon points="96,120 121,40 134,40 109,120" fill="#2FD36B"></polygon></svg>}
         <img src={c.image} srcset={c.imageSrcset ?? undefined} sizes="(min-width:960px) 600px, 100vw" alt={c.title} width="640" height="640" fetchpriority="high">
         <span class={`vc-badge ${isDraw ? "" : "inst"}`} style="top:16px;left:16px;font-size:12px">{isDraw ? "Live draw" : <><Icon name="bolt" size={12} stroke={2.6} />Instant win{prizesTotal ? ` · ${formatCount(prizesTotal)} prizes` : ""}</>}</span>
         {!isDraw && c.topPrizePence && <span class="vc-upto" style="left:24px;bottom:24px;font-size:24px">Win up to <b>{formatPence(c.topPrizePence, { short: false })}</b></span>}
@@ -93,20 +93,18 @@ const category = isDraw ? (c.tags.includes("cash") ? "Cash" : c.tags.includes("t
       <div class="game-box">
         <div class="stack g12">
           <div class="eyebrow">The game{gameName(c) ? ` · ${gameName(c)}` : ""}</div>
-          <h2 class="h2" style="font-size:clamp(36px,8vw,52px)">One ticket. <span class="np">One throw.</span></h2>
+          <h2 class="h2" style="font-size:clamp(36px,8vw,52px)">One ticket. <span class="np">One go.</span></h2>
           <p class="p" style="margin:0;font-size:16px;line-height:1.6">Every ticket gets one go at the {gameName(c) ?? "reveal game"}. Your result is fixed by Verity the moment you pay: the game just reveals it. Land a winning number and the prize is yours on the spot.</p>
         </div>
         <div class="row" style="justify-content:center">
-          <svg viewBox="0 0 220 220" width="260" height="260" role="img" aria-label="A dart landing in the treble ring of a dartboard" style="max-width:100%;height:auto">
+          <svg viewBox="0 0 220 220" width="260" height="260" role="img" aria-label="A ticket with its result being revealed" style="max-width:100%;height:auto">
             <circle cx="110" cy="110" r="104" fill="#111715" stroke="#24302A" stroke-width="2"></circle>
-            <circle cx="110" cy="110" r="92" fill="none" stroke="#1B9A47" stroke-width="12" stroke-dasharray="14.45 14.45"></circle>
-            <circle cx="110" cy="110" r="92" fill="none" stroke="#D7322B" stroke-width="12" stroke-dasharray="14.45 14.45" stroke-dashoffset="14.45"></circle>
-            <circle cx="110" cy="110" r="76" fill="#0A0F0D"></circle>
-            <circle cx="110" cy="110" r="58" fill="none" stroke="#1B9A47" stroke-width="9" stroke-dasharray="9.11 9.11"></circle>
-            <circle cx="110" cy="110" r="58" fill="none" stroke="#D7322B" stroke-width="9" stroke-dasharray="9.11 9.11" stroke-dashoffset="9.11"></circle>
-            <circle cx="110" cy="110" r="13" fill="#1B9A47"></circle><circle cx="110" cy="110" r="6" fill="#D7322B"></circle>
-            <circle class="cp-impact" cx="128" cy="62" r="6" fill="none" stroke="#2FD36B" stroke-width="2"></circle>
-            <g class="cp-throw"><line x1="128" y1="62" x2="196" y2="16" stroke="#C9D3CE" stroke-width="4" stroke-linecap="round"></line><polygon points="190,8 212,4 204,26" fill="#2FD36B"></polygon><circle cx="128" cy="62" r="4" fill="#F4F7F5"></circle></g>
+            <g transform="rotate(-8 110 110)">
+              <path d="M40 72h140a10 10 0 0 1 10 10v12a16 16 0 0 0 0 32v12a10 10 0 0 1-10 10H40a10 10 0 0 1-10-10v-12a16 16 0 0 0 0-32V82a10 10 0 0 1 10-10z" fill="#0A0F0D" stroke="#1B9A47" stroke-width="3"></path>
+              <line x1="146" y1="80" x2="146" y2="140" stroke="#24302A" stroke-width="3" stroke-dasharray="6 6"></line>
+              <polygon points="96,84 103,101 121,102 107,113 112,131 96,121 80,131 85,113 71,102 89,101" fill="#2FD36B"></polygon>
+              <circle class="cp-impact" cx="96" cy="108" r="8" fill="none" stroke="#2FD36B" stroke-width="2"></circle>
+            </g>
           </svg>
         </div>
       </div>

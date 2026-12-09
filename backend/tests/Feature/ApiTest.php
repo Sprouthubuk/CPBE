@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Sprouthub\Verity\Facades\Verity;
 use Sprouthub\Verity\Models\Competition;
 use Sprouthub\Verity\Models\Entry;
@@ -254,7 +255,7 @@ class ApiTest extends TestCase
         return ['box ticked' => [true], 'box left empty' => [false]];
     }
 
-    /** @dataProvider signUpChoices */
+    #[DataProvider('signUpChoices')]
     public function test_sign_up_dates_the_marketing_box_only_when_it_is_ticked(bool $ticked): void
     {
         Notification::fake();

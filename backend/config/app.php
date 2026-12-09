@@ -59,6 +59,7 @@ return [
 
     // Requests a minute per player (or per IP when signed out) across the API.
     'api_rate_per_minute' => (int) env('API_RATE_PER_MINUTE', 300),
+    'vault_case_rate_per_minute' => (int) env('VAULT_CASE_RATE_PER_MINUTE', 20),
 
     // The address that receives contact-form messages.
     'contact_inbox' => env('CONTACT_INBOX'),

@@ -81,4 +81,15 @@ class HardeningTest extends TestCase
     {
         $this->getJson('/api/competitions/no-such-competition')->assertNotFound()->assertExactJson(['message' => 'Not found.']);
     }
+
+    public function test_the_admin_and_api_send_their_own_security_headers(): void
+    {
+        // Set by Laravel, so they hold whatever the server's nginx config says.
+        foreach (['/admin/login', '/api/health'] as $path) {
+            $r = $this->get($path);
+            $r->assertHeader('X-Frame-Options', 'SAMEORIGIN');
+            $r->assertHeader('X-Content-Type-Options', 'nosniff');
+            $r->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+        }
+    }
 }

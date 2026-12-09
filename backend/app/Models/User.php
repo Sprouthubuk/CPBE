@@ -115,7 +115,6 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         return 'user:'.$this->id;
     }
 
-    /** "Liam O." — the only form of a player's name ever shown publicly. */
     /** "Liam O.", or "Anonymous" for a player who asked not to be named (Terms 8.2). */
     public function publicName(): string
     {

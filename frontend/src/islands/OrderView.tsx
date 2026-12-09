@@ -169,6 +169,8 @@ function NextDraw({ exclude }: { exclude: string[] }) {
   const [step, setStep] = useState<"offer" | "confirm" | "busy">("offer");
   const [priced, setPriced] = useState<PricedBasket | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // One id per offer: a retry after a lost answer is recognised by the server, so it's never bought twice.
+  const requestId = useRef<string>("");
 
   useEffect(() => {
     api<{ data: CompetitionSummary[] }>("/api/competitions?type=draw")
@@ -192,8 +194,8 @@ function NextDraw({ exclude }: { exclude: string[] }) {
   async function pay() {
     setStep("busy");
     try {
-      const id = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}`;
-      const r = await api<CheckoutResult>("/api/checkout", { json: { lines, payWith: "wallet", useWallet: true, requestId: id } });
+      if (!requestId.current) requestId.current = newRequestId();
+      const r = await api<CheckoutResult>("/api/checkout", { json: { lines, payWith: "wallet", useWallet: true, requestId: requestId.current } });
       window.location.assign(`/order/${encodeURIComponent(r.order.number)}`);
     } catch (e) { setError(errorText(e)); setStep("confirm"); }
   }
@@ -212,7 +214,7 @@ function NextDraw({ exclude }: { exclude: string[] }) {
       {step !== "offer" && priced && (priced.walletCovers ? (
         <div className="r2">
           <button type="button" className="btn btn-y" onClick={pay} disabled={step === "busy"} data-testid="next-draw-pay">{step === "busy" ? <span className="spin" /> : `Pay ${formatMoney(priced.totalPence)} From Wallet`}</button>
-          <button type="button" className="btn btn-o" onClick={() => setStep("offer")}>Not Now</button>
+          <button type="button" className="btn btn-o" onClick={() => { requestId.current = ""; setStep("offer"); }}>Not Now</button>
         </div>
       ) : (
         <a className="btn btn-y btn-block" href={`/checkout?buy=${encodeURIComponent(`${c.id}:b${b.id}`)}`}>Pay {formatMoney(priced.totalPence)} By Card</a>
@@ -244,4 +246,8 @@ function BuyAgain({ number }: { number: string }) {
       {note && <div className="hint" role="status">{note}</div>}
     </div>
   );
+}
+
+function newRequestId(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }

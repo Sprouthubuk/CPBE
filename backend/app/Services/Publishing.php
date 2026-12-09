@@ -18,7 +18,6 @@ final class Publishing
 {
     public const MAX_END_PRIZES = 50;
 
-    /** @return list<string> what stops this competition being published */
     /** @return array{0: int, 1: int} instant wins running, all competitions running (published and not yet closed). */
     public static function running(): array
     {
@@ -27,6 +26,7 @@ final class Publishing
         return [(clone $open)->where('type', 'instant')->count(), $open->count()];
     }
 
+    /** @return list<string> what stops this competition being published */
     public function problems(Competition $c): array
     {
         $p = [];

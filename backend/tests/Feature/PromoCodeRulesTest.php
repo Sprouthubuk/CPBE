@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Resources\PromoCodes\Pages\EditPromoCode;
 use App\Models\BundleTier;
 use App\Models\PromoCode;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 /** SOW 2.3: discount codes as a fixed amount or a percentage, with use limits, dates and a minimum spend. */
@@ -97,5 +99,15 @@ class PromoCodeRulesTest extends TestCase
     {
         $this->expectException(\DomainException::class);
         PromoCode::query()->create(['code' => 'NONE', 'discount_type' => 'fixed', 'active' => true]);
+    }
+
+    public function test_a_code_that_has_been_used_can_be_switched_off_but_not_deleted(): void
+    {
+        $this->actingAs($this->admin());
+        $unused = PromoCode::query()->create(['code' => 'FRESH10', 'percent_off' => 10]);
+        $used = PromoCode::query()->create(['code' => 'USED10', 'percent_off' => 10, 'uses' => 3]);
+
+        Livewire::test(EditPromoCode::class, ['record' => $used->getRouteKey()])->assertActionHidden('delete');
+        Livewire::test(EditPromoCode::class, ['record' => $unused->getRouteKey()])->assertActionVisible('delete');
     }
 }

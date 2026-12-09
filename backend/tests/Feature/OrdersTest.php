@@ -14,6 +14,7 @@ use App\Services\PlayCheck;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Sprouthub\Verity\Facades\Verity;
 use Sprouthub\Verity\Models\EntryGroup;
 use Tests\TestCase;
@@ -196,7 +197,7 @@ class OrdersTest extends TestCase
         yield 'closed account' => [['closed_at' => now()], 'closed'];
     }
 
-    /** @dataProvider refusals */
+    #[DataProvider('refusals')]
     public function test_the_play_check_refuses_before_anything_is_taken(array $attrs, string $reason): void
     {
         $u = $this->player();
