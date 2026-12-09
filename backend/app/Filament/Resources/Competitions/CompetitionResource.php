@@ -6,6 +6,7 @@ use App\Filament\Resources\Competitions\Pages\CreateCompetition;
 use App\Filament\Resources\Competitions\Pages\EditCompetition;
 use App\Filament\Resources\Competitions\Pages\ListCompetitions;
 use App\Filament\Support\Money;
+use App\Http\Presenters\CompetitionPresenter;
 use App\Models\BundleTier;
 use App\Models\Competition;
 use App\Models\CompetitionPriceRule;
@@ -104,7 +105,7 @@ class CompetitionResource extends Resource
                     ->helperText('Shown as a "Watch Live" button on the competition page. Empty uses the default in Settings.'),
                 TextInput::make('stream_embed_url')->label('Live stream player for the website (optional)')->url()->startsWith(['https://'])->maxLength(300)
                     ->placeholder(fn () => Setting::get('draw_stream_embed_default') ?: 'https://player.restream.io/?token=…')->columnSpanFull()
-                    ->rule(fn () => fn ($a, $v, $fail) => $v && ! \App\Http\Presenters\CompetitionPresenter::embeddable($v) ? $fail('Use the player address from Restream, YouTube (…/embed/…) or Facebook (…/plugins/video.php…).') : null)
+                    ->rule(fn () => fn ($a, $v, $fail) => $v && ! CompetitionPresenter::embeddable($v) ? $fail('Use the player address from Restream, YouTube (…/embed/…) or Facebook (…/plugins/video.php…).') : null)
                     ->helperText('So players can watch the draw on the competition page (SOW 2.4). From Restream: the embed player address. Empty uses the default in Settings.'),
                 TextInput::make('announce_info')->label('How the winner is announced (optional)')->maxLength(200)->placeholder(fn () => Setting::get('winner_announce_default'))->columnSpanFull(),
             ]),

@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Support\Money;
+use App\Http\Presenters\CompetitionPresenter;
 use App\Models\AdminAction;
 use App\Models\MetaEvent;
 use App\Models\Setting;
@@ -182,7 +183,7 @@ class SiteSettings extends Page
                 TextInput::make('draw_stream_default')->label('Live stream link (https)')->url()->startsWith(['https://'])->maxLength(300)
                     ->helperText('Where draws are streamed, e.g. your Facebook page\'s live videos. Shown as "Watch Live" on every live draw.'),
                 TextInput::make('draw_stream_embed_default')->label('Live stream player for the website (https)')->url()->startsWith(['https://'])->maxLength(300)
-                    ->rule(fn () => fn ($a, $v, $fail) => $v && ! \App\Http\Presenters\CompetitionPresenter::embeddable($v) ? $fail('Use the player address from Restream, YouTube (…/embed/…) or Facebook (…/plugins/video.php…).') : null)
+                    ->rule(fn () => fn ($a, $v, $fail) => $v && ! CompetitionPresenter::embeddable($v) ? $fail('Use the player address from Restream, YouTube (…/embed/…) or Facebook (…/plugins/video.php…).') : null)
                     ->helperText('SOW 2.4: draws go to Facebook, TikTok and the website at once through Restream. Its embed player address shows the stream on every live draw page.'),
                 TextInput::make('winner_announce_default')->label('How the winner is announced')->maxLength(200),
             ]),
