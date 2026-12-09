@@ -226,6 +226,10 @@ class OrdersTest extends TestCase
         $this->assertSame('paid', $o->status);
         $this->assertTrue((bool) $o->needs_attention);
         $this->assertStringContainsString('self-excluded', (string) $o->attention_reason);
+        // That note is for staff: the player's order page only says "we're sorting it" when tickets are really missing.
+        $this->assertFalse($this->actingAs($u)->getJson('/api/orders/'.$o->number)->assertOk()->json('needsAttention'));
+        $o->lines()->update(['entry_group_ref' => null, 'tickets' => null]);
+        $this->assertTrue($this->actingAs($u)->getJson('/api/orders/'.$o->number)->assertOk()->json('needsAttention'));
     }
 
     /** @return iterable<string, array{0: array<string, mixed>, 1: string}> */

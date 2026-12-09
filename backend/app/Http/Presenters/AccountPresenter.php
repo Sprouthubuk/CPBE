@@ -198,7 +198,10 @@ final class AccountPresenter
         return [
             'number' => $o->number,
             'status' => $o->status,
-            'needsAttention' => (bool) $o->needs_attention,
+            // The player sees "we're sorting your order" only when tickets they paid for are missing. Other flags
+            // (paid late, after a break started, a refund shortfall) are notes for staff, not something to alarm them with.
+            'needsAttention' => (bool) $o->needs_attention && $o->status === 'paid' && $o->order_type === 'tickets'
+                && $lines->contains(fn (OrderLine $l) => $l->quantity > 0 && $l->entry_group_ref === null),
             'totalPence' => $o->total_pence,
             'cardPence' => $o->card_pence,
             'walletPence' => $o->wallet_pence,
