@@ -199,7 +199,7 @@ class OrdersTest extends TestCase
         $done = false;
         // Stand-in for the other request: it saves its order just after this one has looked for it and found none.
         DB::listen(function ($q) use (&$other, &$done, $u) {
-            if (! $done && str_contains($q->sql, '"request_id"') && in_array('double-tap', $q->bindings, true)) {
+            if (! $done && str_contains($q->sql, 'request_id') && str_starts_with(strtolower($q->sql), 'select') && in_array('double-tap', $q->bindings, true)) {
                 $done = true;
                 $other = Order::query()->forceCreate(['number' => Order::newNumber('CP'), 'user_id' => $u->id, 'order_type' => 'tickets',
                     'status' => 'pending_payment', 'total_pence' => 100, 'card_pence' => 100, 'request_id' => 'double-tap', 'gateway_url' => 'https://pay.example/x']);
