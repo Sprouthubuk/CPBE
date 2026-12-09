@@ -65,7 +65,7 @@ final class Wallet
 
             return LedgerEntry::query()->create([
                 'user_id' => $id, 'bucket' => $bucket, 'direction' => 'credit', 'amount_pence' => $pence,
-                'reason' => $reason, 'reference' => $reference, 'order_id' => $orderId, 'expires_at' => $expiresAt,
+                'reason' => self::reason($reason), 'reference' => $reference, 'order_id' => $orderId, 'expires_at' => $expiresAt,
             ]);
         });
     }
@@ -91,7 +91,7 @@ final class Wallet
             if ($amount > 0) {
                 LedgerEntry::query()->create([
                     'user_id' => $order->user_id, 'bucket' => $bucket, 'direction' => 'debit', 'amount_pence' => $amount,
-                    'reason' => ($order->order_type === 'membership' ? 'Membership · ' : 'Tickets · ').$order->number, 'reference' => "order:{$order->id}:{$tag}:{$bucket}", 'order_id' => $order->id,
+                    'reason' => self::reason(($order->order_type === 'membership' ? 'Membership · ' : 'Tickets · ').$order->number), 'reference' => "order:{$order->id}:{$tag}:{$bucket}", 'order_id' => $order->id,
                 ]);
             }
         }
@@ -115,7 +115,7 @@ final class Wallet
             }
 
             return LedgerEntry::query()->create(['user_id' => $userId, 'bucket' => $bucket, 'direction' => 'debit', 'amount_pence' => $pence,
-                'reason' => $reason, 'reference' => $reference]);
+                'reason' => self::reason($reason), 'reference' => $reference]);
         });
     }
 
@@ -133,7 +133,7 @@ final class Wallet
             $take = min($pence, $this->balances($userId)['bonus']);
             if ($take > 0) {
                 LedgerEntry::query()->create(['user_id' => $userId, 'bucket' => 'bonus', 'direction' => 'debit', 'amount_pence' => $take,
-                    'reason' => $reason, 'reference' => $reference]);
+                    'reason' => self::reason($reason), 'reference' => $reference]);
             }
 
             return $take;
@@ -166,7 +166,7 @@ final class Wallet
 
             return LedgerEntry::query()->create([
                 'user_id' => $user->id, 'bucket' => 'winnings', 'direction' => 'debit', 'amount_pence' => $pence,
-                'reason' => $reason, 'reference' => $reference,
+                'reason' => self::reason($reason), 'reference' => $reference,
             ]);
         });
     }
@@ -197,6 +197,15 @@ final class Wallet
 
             return $expired;
         });
+    }
+
+    /**
+     * The ledger's reason holds 120 characters. A long prize or reward name ("Instant win · " + a 120-character prize)
+     * must never fail a payment on MySQL, so it keeps its start.
+     */
+    private static function reason(string $reason): string
+    {
+        return mb_substr($reason, 0, 120);
     }
 
     /** Serialise every money change for one player. */

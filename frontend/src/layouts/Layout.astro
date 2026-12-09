@@ -4,6 +4,7 @@ import Header from "../components/Header.astro";
 import BottomNav from "../components/BottomNav.astro";
 import Footer from "../components/Footer.astro";
 import CookieBanner from "../components/CookieBanner.astro";
+import { seasonInk } from "../lib/season";
 import { BRAND, ldJson, organisationLd, pageTitle, websiteLd } from "../lib/seo";
 interface Props {
   title: string;
@@ -67,7 +68,7 @@ const verification = import.meta.env.PUBLIC_GOOGLE_SITE_VERIFICATION;
   <meta name="twitter:description" content={description}>
   {!noindex && !bare && <script type="application/ld+json" set:html={ldJson(ld)} />}
 </head>
-<body data-signed-in={Astro.locals.me ? "1" : "0"}>
+<body data-signed-in={Astro.locals.me ? "1" : "0"} data-season={Astro.locals.site?.season?.theme} style={Astro.locals.site?.season ? `--season:${Astro.locals.site.season.colour};--season-ink:${seasonInk(Astro.locals.site.season.colour)}` : undefined}>
   <a class="skip" href="#main">Skip to content</a>
   <div class={`g ${bottomNav && !bare ? "has-bn" : ""}`}>
     {!bare && <Header active={active} variant={header} back={headerBack} title={headerTitle} />}

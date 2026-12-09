@@ -29,6 +29,7 @@ class Order extends Model
             'credit_allowed' => 'boolean',
             'paid_at' => 'datetime',
             'closed_at' => 'datetime',
+            'refunded_at' => 'datetime',
             'fulfilled_at' => 'datetime',
         ];
     }

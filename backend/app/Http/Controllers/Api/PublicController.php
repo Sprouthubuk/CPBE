@@ -17,6 +17,7 @@ use App\Services\CompetitionState;
 use App\Services\Fulfilment;
 use App\Services\PriceRules;
 use App\Services\Settings;
+use App\Services\Support;
 use App\Services\VaultCasePacker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -75,6 +76,8 @@ class PublicController extends Controller
             // Loyalty (SOW 2.11): true while any programme is switched on.
             'loyalty' => LoyaltyProgramme::query()->active()->exists(),
             // SOW 2.16: the announcement bar. Links stay on this site (a path), never elsewhere.
+            // SOW 2.1: the seasonal look the admin has switched on (null when off).
+            'season' => Settings::season(),
             'announcement' => trim((string) Setting::get('announcement_text')) !== '' ? ['text' => mb_substr(trim((string) Setting::get('announcement_text')), 0, 120),
                 'link' => preg_match('#^/(?!/)[A-Za-z0-9/_?=&.-]*$#', (string) Setting::get('announcement_link')) ? Setting::get('announcement_link') : null] : null,
             // SOW 3.3: Google tags set in Settings; the site loads them only after cookie consent.
@@ -275,30 +278,47 @@ class PublicController extends Controller
         ]);
     }
 
+    /** An order number as typed, in capitals when it is one of ours ("cp-3a9f…" → "CP-3A9F…"). */
+    private static function orderNumber(?string $typed): ?string
+    {
+        $t = trim((string) $typed);
+
+        return $t === '' ? null : (preg_match(ContactMessage::ORDER_NUMBER, strtoupper($t)) ? strtoupper($t) : $t);
+    }
+
+    /** SOW 2.21: a contact or complaint. Logged with a reference number, confirmed by email, handled in the admin. */
     public function contact(Request $r): JsonResponse
     {
         // The form's hidden "website" field is only ever filled in by bots: answer as if sent, save nothing.
         if (trim((string) $r->input('website')) !== '') {
-            return response()->json(null, 204);
+            return response()->json(['reference' => null], 201);
         }
         $d = $r->validate([
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email:rfc', 'max:255'],
+            'kind' => ['sometimes', 'in:contact,complaint'],
             'topic' => ['required', 'string', 'max:60'],
+            'orderNumber' => ['nullable', 'string', 'max:40'],
             'message' => ['required', 'string', 'min:10', 'max:5000'],
         ]);
-        $msg = ContactMessage::query()->create($d + ['ip' => $r->ip()]);
+        $msg = ContactMessage::query()->create([
+            'name' => $d['name'], 'email' => $d['email'], 'kind' => $d['kind'] ?? 'contact', 'topic' => $d['topic'],
+            'order_number' => self::orderNumber($d['orderNumber'] ?? null), 'message' => $d['message'],
+            'user_id' => $r->user()?->id, 'ip' => $r->ip(),
+        ]);
+        app(Support::class)->received($msg);
         if ($to = config('app.contact_inbox')) {
             // Plain text, to our own inbox only; the visitor's words are never sent back to them.
             try {
-                Mail::raw("Contact form message #{$msg->id}\nFrom: {$d['name']} <{$d['email']}>\nTopic: {$d['topic']}\n\n{$d['message']}",
-                    fn ($m) => $m->to($to)->subject('Website message #'.$msg->id)->replyTo($d['email']));
+                Mail::raw(ucfirst($msg->kind)." {$msg->reference}\nFrom: {$d['name']} <{$d['email']}>\nTopic: {$d['topic']}"
+                    .($msg->order_number ? "\nOrder: {$msg->order_number}" : '')."\n\n{$d['message']}",
+                    fn ($m) => $m->to($to)->subject(($msg->kind === 'complaint' ? 'Complaint ' : 'Website message ').$msg->reference)->replyTo($d['email']));
             } catch (\Throwable $e) {
-                Log::warning('Contact message saved but not emailed', ['id' => $msg->id]); // it is in the admin
+                Log::warning('Contact message saved but not emailed', ['reference' => $msg->reference]); // it is in the admin
             }
         }
 
-        return response()->json(null, 204);
+        return response()->json(['reference' => $msg->reference], 201);
     }
 
     /**

@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Models\AdminAction;
 use App\Models\Competition;
 use App\Models\Setting;
+use App\Services\Donations;
 use App\Services\ProfitPlanner as Planner;
 use App\Support\Roles;
 use BackedEnum;
@@ -88,7 +89,11 @@ class ProfitPlanner extends Page
         }
         $prize = $c->isInstant() ? (int) $c->prizes->sum(fn ($p) => $p->value_pence * $p->quantity) : (int) ($c->prize_cost_pence ?? $c->end_prize_value_pence ?? 0);
         $this->options[0] = array_merge($this->options[0], ['name' => $c->title, 'prizeCost' => number_format($prize / 100, 2, '.', ''),
-            'ticketPrice' => number_format($c->price_pence / 100, 2, '.', ''), 'maxTickets' => $c->max_tickets]);
+            'ticketPrice' => number_format($c->price_pence / 100, 2, '.', ''), 'maxTickets' => $c->max_tickets]
+            // SOW 2.20: the competition's donation, so the what-if counts it like the reports do.
+            + (Donations::isSetUp($c) ? ['donationFixed' => number_format($c->donation_fixed_pence / 100, 2, '.', ''),
+                'donationPerTicket' => number_format($c->donation_per_ticket_pence / 100, 2, '.', ''), 'donationMilestones' => Donations::milestones($c)]
+                : ['donationFixed' => '0.00', 'donationPerTicket' => '0.00', 'donationMilestones' => []]));
         // A saved plan comes back with all its inputs, so the what-if starts from the plan.
         if (is_array($c->plan['inputs'] ?? null)) {
             $this->options[0] = array_merge($this->options[0], self::toForm($c->plan['inputs'] + Planner::DEFAULTS));
@@ -115,7 +120,9 @@ class ProfitPlanner extends Page
             'feeFixed' => number_format($m['feeFixed'] / 100, 2, '.', ''), 'avgOrder' => number_format($m['avgOrder'] / 100, 2, '.', ''),
             'guaranteedPrizes' => number_format($m['guaranteedPrizes'] / 100, 2, '.', ''), 'cashAltValue' => number_format($m['cashAltValue'] / 100, 2, '.', ''),
             'cashAltSharePct' => $m['cashAltSharePct'], 'expectedSellPct' => $m['expectedSellPct'], 'targetMarginPct' => $m['targetMarginPct'],
-            'targetProfit' => number_format($m['targetProfit'] / 100, 2, '.', '')];
+            'targetProfit' => number_format($m['targetProfit'] / 100, 2, '.', ''),
+            'donationFixed' => number_format(($m['donationFixed'] ?? 0) / 100, 2, '.', ''), 'donationPerTicket' => number_format(($m['donationPerTicket'] ?? 0) / 100, 2, '.', ''),
+            'donationMilestones' => array_values((array) ($m['donationMilestones'] ?? []))];
     }
 
     private static function toModel(array $f): array
@@ -127,6 +134,8 @@ class ProfitPlanner extends Page
             'marketing' => $p($f['marketing'] ?? 0), 'vatPct' => (int) ($f['vatPct'] ?? 0), 'feeBp' => (int) round(((float) ($f['feePct'] ?? 0)) * 100),
             'feeFixed' => $p($f['feeFixed'] ?? 0), 'avgOrder' => $p($f['avgOrder'] ?? 0),
             'guaranteedPrizes' => $p($f['guaranteedPrizes'] ?? 0), 'cashAltValue' => $p($f['cashAltValue'] ?? 0), 'cashAltSharePct' => (int) ($f['cashAltSharePct'] ?? 0),
-            'expectedSellPct' => (int) ($f['expectedSellPct'] ?? 80), 'targetMarginPct' => (int) ($f['targetMarginPct'] ?? 30), 'targetProfit' => $p($f['targetProfit'] ?? 0)];
+            'expectedSellPct' => (int) ($f['expectedSellPct'] ?? 80), 'targetMarginPct' => (int) ($f['targetMarginPct'] ?? 30), 'targetProfit' => $p($f['targetProfit'] ?? 0),
+            'donationFixed' => $p($f['donationFixed'] ?? 0), 'donationPerTicket' => $p($f['donationPerTicket'] ?? 0),
+            'donationMilestones' => array_values(array_filter((array) ($f['donationMilestones'] ?? []), 'is_array'))];
     }
 }

@@ -12,5 +12,14 @@ export const POST: APIRoute = async ({ request, redirect }) => {
   }).catch(() => null);
   const out = redirect("/", 303);
   for (const c of res?.headers.getSetCookie?.() ?? []) out.headers.append("Set-Cookie", c);
+  // Refused (an old security token, a tab left open overnight) or no answer: this browser still forgets the session,
+  // so "Log Out" on a shared computer always works. (The session itself then simply expires on the server.)
+  if (!res?.ok) {
+    for (const name of [...cookie.matchAll(/(?:^|;\s*)([A-Za-z0-9_.-]+)=/g)].map((m) => m[1])) {
+      if (name.endsWith("_session") || name === "XSRF-TOKEN" || name.startsWith("remember_web_")) {
+        out.headers.append("Set-Cookie", `${name}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${site.startsWith("https://") ? "; Secure" : ""}`);
+      }
+    }
+  }
   return out;
 };

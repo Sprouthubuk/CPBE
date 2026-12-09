@@ -10,6 +10,7 @@ const FALLBACK_SITE: SiteInfo = {
   google: null,
   translation: null,
   announcement: null,
+  season: null,
   memberships: false,
   minDepositPence: 500,
   minCardPence: 100,
@@ -40,6 +41,9 @@ const CSP = [
   "font-src 'self' data:",
   "media-src 'self' data: blob:",
   "connect-src 'self' https://www.facebook.com https://connect.facebook.net https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://*.g.doubleclick.net https://www.google.com https://api.weglot.com https://cdn-api-weglot.com",
+  // SOW 2.4: the draw's live stream player, loaded only when the visitor presses play (the same list as the backend's
+  // CompetitionPresenter::STREAM_PLAYERS).
+  "frame-src 'self' https://player.restream.io https://www.youtube-nocookie.com https://www.youtube.com https://www.facebook.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -79,10 +83,30 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return context.redirect(`/login?next=${back}`, 302);
   }
 
-  const res = await next();
+  let res: Response;
+  try {
+    res = await next();
+  } catch (e) {
+    // The API didn't answer properly while building the page: the "back soon" page with 503, so browsers, search
+    // engines and uptime checks know it's temporary (src/pages/500.astro).
+    if (!(e instanceof ApiFailure)) throw e;
+    // Signed out while the page was being built (the session expired): log in and come back.
+    if (e.status === 401) return context.redirect(`/login?next=${encodeURIComponent(path + context.url.search)}`, 302);
+    // Something the page asked for has gone (a feature switched off a moment ago, say): the usual not-found page.
+    if (e.status === 404) {
+      const gone = await context.rewrite("/404");
+      return new Response(gone.body, { status: 404, headers: gone.headers });
+    }
+    if (e.status < 500 && e.status !== 429) throw e;
+    const page = await context.rewrite("/500");
+    res = new Response(page.body, { status: 503, headers: page.headers });
+    res.headers.set("Retry-After", "30");
+  }
   // Keep the visitor's session alive: pass on cookies Laravel set while rendering.
   // One line per cookie: each API call during the page view refreshes them, and only the newest counts.
-  for (const c of latestSetCookies(setCookies)) res.headers.append("Set-Cookie", c);
+  // Not on /logout: it sets (or clears) the session cookies itself, and the ones from this page view's earlier calls
+  // would put the old session back in the browser.
+  if (path !== "/logout") for (const c of latestSetCookies(setCookies)) res.headers.append("Set-Cookie", c);
   res.headers.set("X-Content-Type-Options", "nosniff");
   res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   // Game demos may be framed by this site only (the admin's game previewer); every other page never.

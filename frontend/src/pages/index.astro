@@ -45,19 +45,19 @@ const community = [
   {featured && (
     <section class="hero"><div class="wrap hero-in">
       <div class="stack g20 cp-stg">
-        <div class="row g8 eyebrow" style="font-size:13px;color:var(--muted)"><span class="live-dot cp-live"></span>Featured · {isDraw ? <>Live draw · Only {formatCount(featured.maxTickets)} entries</> : <>Instant win · {formatCount(featured.prizeCount ?? 0)} prizes</>}{opensLater && <> · Opens {ukDateTime(opensLater)}</>}</div>
+        <div class="row g8 eyebrow" style="font-size:13px;color:var(--muted)"><span class="live-dot cp-live"></span>Featured · {isDraw ? <>Live draw{featured.maxTickets !== null && <> · Only {formatCount(featured.maxTickets)} entries</>}</> : <>Instant win · {formatCount(featured.prizeCount ?? 0)} prizes</>}{opensLater && <> · Opens {ukDateTime(opensLater)}</>}</div>
         <h1 class="h1" style="margin:0">{lead}{tail && <span class="np" style="display:block">{tail}</span>}</h1>
-        <p class="p" style="font-size:18px;line-height:1.5;max-width:520px;margin:0">{featured.subtitle ?? featured.description.split(/(?<=\.)\s/)[0].slice(0, 160)}{isDraw && featured.drawAt ? <> Drawn live on Facebook, {ukDateTime(featured.drawAt)}.</> : null}</p>
+        <p class="p" style="font-size:18px;line-height:1.5;max-width:520px;margin:0">{featured.subtitle ?? featured.description.split(/(?<=\.)\s/)[0].slice(0, 160)}{isDraw && featured.drawAt ? <> Drawn live, {ukDateTime(featured.drawAt)}.</> : null}</p>
         <div style="max-width:520px">
           <div class="eyebrow" style="margin-bottom:10px">{opensLater ? "Opens in" : isDraw ? "Draw starts in" : "Closes in"}</div>
           <Countdown until={opensLater ?? (isDraw ? featured.drawAt ?? featured.closesAt : featured.closesAt)} size="xl" />
         </div>
         <div class="stack g8" style="max-width:520px">
           <div class="row between" style="font-size:13px;color:var(--muted)">
-            <span>{isDraw ? <><strong style="color:var(--text)">{formatCount(featured.ticketsLeft)}</strong> of {formatCount(featured.maxTickets)} entries left</> : <><strong style="color:var(--text)">{featured.soldPercent}%</strong> sold</>}</span>
+            <span>{isDraw && featured.ticketsLeft !== null && featured.maxTickets !== null ? <><strong style="color:var(--text)">{formatCount(featured.ticketsLeft)}</strong> of {formatCount(featured.maxTickets)} entries left</> : featured.soldPercent !== null ? <><strong style="color:var(--text)">{featured.soldPercent}%</strong> sold</> : null}</span>
             <span>{formatPence(featured.pricePence)} per entry</span>
           </div>
-          <div class="bar" style="height:8px"><div style={`width:${Math.max(featured.soldPercent, 2)}%`}></div></div>
+          {featured.soldPercent !== null && <div class="bar" style="height:8px"><div style={`width:${Math.max(featured.soldPercent, 2)}%`}></div></div>}
         </div>
         <div class="row wrapx g12">
           <a class="btn btn-y btn-lg" href={`/competitions/${featured.slug}`}><span data-exp="home_hero_cta">{opensLater ? "See the prizes" : `Enter from ${formatPence(featured.pricePence)}`}</span> <Icon name="arrow" size={20} stroke={2.5} /></a>
@@ -70,10 +70,10 @@ const community = [
         <Backdrop class="vc-board" spin />
         <img src={featured.image} srcset={featured.imageSrcset ?? undefined} sizes="(min-width:960px) 520px, 100vw" alt="" width="640" height="640" fetchpriority="high">
         <span class="vc-badge urgent" style="animation:none">Featured</span>
-        <div class="hero-left cp-bob">
+        {(!isDraw || (featured.ticketsLeft !== null && featured.maxTickets !== null)) && <div class="hero-left cp-bob">
           <div class="eyebrow" style="font-size:11px">{isDraw ? "Entries left" : "Prizes left"}</div>
-          <b>{isDraw ? <>{formatCount(featured.ticketsLeft)}<span>/{formatCount(featured.maxTickets)}</span></> : formatCount(prizesLeft)}</b>
-        </div>
+          <b>{isDraw ? <>{formatCount(featured.ticketsLeft ?? 0)}<span>/{formatCount(featured.maxTickets ?? 0)}</span></> : formatCount(prizesLeft)}</b>
+        </div>}
       </a>
     </div></section>
   )}

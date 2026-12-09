@@ -40,7 +40,7 @@ const COMPS = [
   comp("c-cracker", "cash-flights", "Cash Flights", "instant", "balloon_pop", "classic", "flights", 5, 22222, 8, "Instant wins"),
   comp("c-scrooge", "big-fish-scratch", "Big Fish Scratch", "instant", "scratch_card", "classic", "bigfish", 49, 33333, 2, "Instant wins"),
   comp("c-lush", "pro-dartboard-bundle", "Pro Dartboard & Surround Bundle", "draw", null, "classic", "board", 59, 5000, 8, "£50 cash alternative", { cashAlternativePence: 5000 }),
-  comp("c-cash", "250-tax-free-cash", "£250 Tax-Free Cash", "draw", null, "classic", "cash", 99, 25000, 14, "Cash prize", { closesAt: iso(now + 20 * 36e5), drawAt: iso(now + 20 * 36e5) }), // ending soon: the red strip
+  comp("c-cash", "250-tax-free-cash", "£250 Tax-Free Cash", "draw", null, "classic", "cash", 99, 25000, 14, "Cash prize", { closesAt: iso(now + 20 * 36e5), drawAt: iso(now + 20 * 36e5), soldPercent: null, maxTickets: null, ticketsLeft: null }), // ending soon: the red strip; % sold and ticket limit hidden (SOW 2.2)
   comp("c-ninja", "tungsten-darts-set", "90% Tungsten Darts Set", "draw", null, "classic", "darts", 79, 15000, 11, "£100 cash alternative", { cashAlternativePence: 10000, basePricePence: 99, offer: { label: "Early Bird", until: null, bonus: { buy: 5, get: 1 } } }),
 ];
 // "Buy X Get Y Free" bundles (live draws): what the server would offer for these two.
@@ -66,7 +66,9 @@ function detail(c, user) {
     winnerAnnounced: "We contact the winner by email and phone, then show their first name and initial on our Winners page.",
     hasSkillQuestion: Boolean(SKILL[c.slug]),
     streamUrl: c.type === "draw" ? "https://www.facebook.com/example/live" : null,
+    streamEmbedUrl: c.type === "draw" ? "https://player.restream.io/?token=example" : null,
     drawResult: c.drawResult ?? null,
+    donation: c.slug === "pro-dartboard-bundle" ? { cause: "The Children’s Hospital", amountPence: 41250, targetPence: 100000, percent: 41, perTicketPence: 10, milestones: [{ tickets: 500, pence: 25000 }], nextMilestone: { tickets: 500, pence: 25000 } } : null,
     heldByMe: held,
     bundles: c.bundles ?? [],
     cashAlternativePence: c.cashAlternativePence ?? null,
@@ -242,7 +244,10 @@ const route = (method, pattern, fn) => routes.push({ method, re: new RegExp(`^${
 
 route("GET", "/sanctum/csrf-cookie", (_req, res) => { res.writeHead(204, { "Set-Cookie": `XSRF-TOKEN=${crypto.randomBytes(12).toString("hex")}; Path=/; SameSite=Lax` }); res.end(); });
 route("GET", "/api/health", (_req, res) => send(res, 200, { status: "ok", checks: { database: "ok", scheduler: "ok" } }));
-route("GET", "/api/site", (_req, res) => send(res, 200, { salesOpen: true, minDepositPence: 500, minCardPence: 100, minWithdrawalPence: 2000, maxTopUpPence: 50000, featuredSlug: "treble-twenty-cash-claw", socials: { instagram: "https://instagram.com/example", facebook: "https://facebook.com/groups/example", whatsapp: "https://chat.whatsapp.com/example", tiktok: null }, supportEmail: "hello@example.co.uk", metaPixelId: process.env.MOCK_PIXEL_ID ?? null,
+// SOW 2.1: a test switches the seasonal look on with MOCK_SEASON (startSite's season option).
+const SEASONS = { christmas: { theme: "christmas", colour: "#D7322B", bannerText: "Christmas Competitions Are Live", bannerLink: "/competitions", image: null },
+  black_friday: { theme: "black_friday", colour: "#F5C542", bannerText: "Black Friday Offers Are On", bannerLink: null, image: null } };
+route("GET", "/api/site", (_req, res) => send(res, 200, { season: SEASONS[process.env.MOCK_SEASON] ?? null, salesOpen: true, minDepositPence: 500, minCardPence: 100, minWithdrawalPence: 2000, maxTopUpPence: 50000, featuredSlug: "treble-twenty-cash-claw", socials: { instagram: "https://instagram.com/example", facebook: "https://facebook.com/groups/example", whatsapp: "https://chat.whatsapp.com/example", tiktok: null }, supportEmail: "hello@example.co.uk", metaPixelId: process.env.MOCK_PIXEL_ID ?? null,
   // Both features are on in the mock so the pages can be seen and tested; the real site starts with them off.
   vaultCase: process.env.MOCK_FEATURES === "off" ? null : { available: true, chipsPence: [500, 1000, 2000, 5000], minPence: 500, maxPence: 10000, bonusPct: 10 },
   loyalty: process.env.MOCK_FEATURES !== "off",
@@ -292,7 +297,7 @@ route("GET", "/api/experiments", (_req, res) => send(res, 200, { data: {} }));
 route("POST", "/api/experiments/:key/seen", (_req, res) => send(res, 200, { ok: true }));
 route("GET", "/api/entry-lists/:slug", (_req, res, { params }) => { const c = bySlug.get(params.slug); return c ? send(res, 200, { competition: c, data: [{ ticket: 1, name: "N***** B.", source: "paid", prizeName: null }, { ticket: 2, name: "E**** A.", source: "postal", prizeName: c.type === "instant" ? "Single One" : null }], hasMore: false }) : fail(res, 404, "Not found"); });
 route("GET", "/api/pages/:slug", (_req, res, { params }) => send(res, 200, { title: { terms: "Terms & Conditions", privacy: "Privacy Policy", cookies: "Cookie Policy", complaints: "Complaints", "free-entry": "Free Entry Terms", "player-protection": "Responsible Play Policy", "website-terms": "Website Terms Of Use" }[params.slug] ?? "Page", updatedAt: iso(now - 10 * DAY), version: "1.0", html: `<h2 id="about">1. About Us</h2><p>Brand Name is a trading name of [Company name TBC].</p><h2 id="who">2. Who Can Enter</h2><p>UK residents aged 18 or over.</p>`, headings: [{ id: "about", text: "1. About Us" }, { id: "who", text: "2. Who Can Enter" }] }));
-route("POST", "/api/contact", async (req, res) => { const b = await readJson(req); if (!b.message || String(b.message).length < 10) return fail(res, 422, "Please check the form.", { message: ["Tell us a bit more (at least 10 characters)."] }); send(res, 201, { ok: true }); });
+route("POST", "/api/contact", async (req, res) => { const b = await readJson(req); if (!b.message || String(b.message).length < 10) return fail(res, 422, "Please check the form.", { message: ["Tell us a bit more (at least 10 characters)."] }); send(res, 201, { reference: (b.kind === "complaint" ? "C" : "M") + "7KQ2XWA" }); });
 route("POST", "/api/basket/price", async (req, res, { user }) => { const b = await readJson(req); send(res, 200, price(b.lines, user, b.promoCode)); });
 
 route("POST", "/api/vault-case", async (req, res) => {
@@ -545,6 +550,16 @@ export const server = http.createServer(async (req, res) => {
     const cookies = parseCookies(req);
     // Like Laravel: a state-changing call needs the XSRF token it handed out.
     if (!cookies["XSRF-TOKEN"] || req.headers["x-xsrf-token"] !== cookies["XSRF-TOKEN"]) return fail(res, 419, "CSRF token mismatch.");
+  }
+  // Tests: MOCK_BROKEN makes these paths answer like a broken backend behind nginx (an HTML 502 page, or no answer).
+  for (const broken of (process.env.MOCK_BROKEN ?? "").split(",").filter(Boolean)) {
+    const [p, how] = broken.split("=");
+    if (url.pathname.startsWith(p)) {
+      if (how === "hang") return; // never answers
+      if (how === "404" || how === "401") return fail(res, Number(how), how === "404" ? "Not found." : "Unauthenticated.");
+      res.writeHead(502, { "Content-Type": "text/html" });
+      return res.end("<html><body><h1>502 Bad Gateway</h1></body></html>");
+    }
   }
   for (const r of routes) {
     if (r.method !== req.method) continue;

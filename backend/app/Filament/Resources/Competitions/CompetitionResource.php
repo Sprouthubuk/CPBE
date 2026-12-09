@@ -6,6 +6,7 @@ use App\Filament\Resources\Competitions\Pages\CreateCompetition;
 use App\Filament\Resources\Competitions\Pages\EditCompetition;
 use App\Filament\Resources\Competitions\Pages\ListCompetitions;
 use App\Filament\Support\Money;
+use App\Http\Presenters\CompetitionPresenter;
 use App\Models\BundleTier;
 use App\Models\Competition;
 use App\Models\CompetitionPriceRule;
@@ -86,6 +87,11 @@ class CompetitionResource extends Resource
                 FileUpload::make('image')->image()->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->disk('public')->directory('competitions')->imageEditor()->maxSize(4096)->required(),
                 TextInput::make('subtitle')->maxLength(120)->helperText('Under the price, e.g. "£50 cash alternative". Leave empty for instant wins to show the number of prizes.'),
                 Toggle::make('featured')->helperText('Shown first on the home page.'),
+                // SOW 2.2: display only; the cap itself is fixed once published.
+                Toggle::make('show_sold_percent')->label('Show percentage sold')->default(true)
+                    ->helperText('The progress bar and "% sold" on cards and the competition page.'),
+                Toggle::make('show_ticket_limit')->label('Show ticket limit')->default(true)
+                    ->helperText('"Max N" and "N of M left". Hiding either one also hides the tickets-left count.'),
                 TagsInput::make('tags'),
                 Textarea::make('description')->rows(4)->columnSpanFull(),
                 Textarea::make('how_to_play')->rows(3)->columnSpanFull(),
@@ -97,6 +103,10 @@ class CompetitionResource extends Resource
                 TextInput::make('stream_url')->label('Live stream link (optional)')->url()->startsWith(['https://'])->maxLength(300)
                     ->placeholder(fn () => Setting::get('draw_stream_default') ?: 'https://www.facebook.com/…/live')->columnSpanFull()
                     ->helperText('Shown as a "Watch Live" button on the competition page. Empty uses the default in Settings.'),
+                TextInput::make('stream_embed_url')->label('Live stream player for the website (optional)')->url()->startsWith(['https://'])->maxLength(300)
+                    ->placeholder(fn () => Setting::get('draw_stream_embed_default') ?: 'https://player.restream.io/?token=…')->columnSpanFull()
+                    ->rule(fn () => fn ($a, $v, $fail) => $v && ! CompetitionPresenter::embeddable($v) ? $fail('Use the player address from Restream, YouTube (…/embed/…) or Facebook (…/plugins/video.php…).') : null)
+                    ->helperText('So players can watch the draw on the competition page (SOW 2.4). From Restream: the embed player address. Empty uses the default in Settings.'),
                 TextInput::make('announce_info')->label('How the winner is announced (optional)')->maxLength(200)->placeholder(fn () => Setting::get('winner_announce_default'))->columnSpanFull(),
             ]),
             Section::make('Skill Question')->description('Optional, off unless switched on (amendment 6). When on, every paid entry must answer it correctly. The right answer is never shown on the site.')
@@ -176,6 +186,26 @@ class CompetitionResource extends Resource
                     TextInput::make('promo_ticket_cap_pct')->label('Promo ticket cap (% of tickets)')->numeric()->minValue(0)->maxValue(100)->step(0.5)->default(5)->required()
                         ->live(onBlur: true)
                         ->helperText('Referral voucher tickets and Vault Case bonus tickets together never pass this. Free postal entries don’t count. Players never see the number.'),
+                ]),
+            // SOW 2.20: optional, and each part is shown or hidden on its own. Worked out only by App\Services\Donations.
+            Section::make('Donations')->collapsible()->collapsed()->columns(2)
+                ->description('Where you choose to donate: a fixed amount, an amount per ticket sold, and amounts unlocked at sales milestones. You make the donation yourself; the site shows it and the reports record it.')
+                ->components([
+                    TextInput::make('donation_cause')->label('Who it goes to')->maxLength(120)->placeholder('e.g. Great Ormond Street Hospital Charity')->columnSpanFull(),
+                    Money::input('donation_fixed_pence', 'Fixed amount')->dehydrateStateUsing(fn ($state) => $state === null || $state === '' ? 0 : Money::toPence((string) $state)),
+                    Money::input('donation_per_ticket_pence', 'Per ticket sold')->dehydrateStateUsing(fn ($state) => $state === null || $state === '' ? 0 : Money::toPence((string) $state)),
+                    Repeater::make('donation_milestones')->label('Sales milestones (optional)')->defaultItems(0)->columns(2)->columnSpanFull()
+                        ->helperText('For example: when 5,000 tickets are sold, £500 more is donated.')
+                        ->schema([
+                            TextInput::make('tickets')->label('When this many tickets are sold')->numeric()->integer()->minValue(1)->required(),
+                            Money::input('pence', 'Donate this much more')->required(),
+                        ]),
+                    Money::input('donation_target_pence', 'Target (optional)'),
+                    Toggle::make('show_donation')->label('Show the donation on the competition page')->default(false),
+                    Toggle::make('show_donation_target')->label('Show the target')->default(true),
+                    Toggle::make('show_donation_progress')->label('Show the percentage of the target reached')->default(true),
+                    Toggle::make('show_donation_milestones')->label('Show the sales milestones')->default(true)
+                        ->helperText('Milestones and a per-ticket amount let players work out tickets sold, even if you hide the percentage sold.'),
                 ]),
             Section::make('Prizes')->columns(2)->components([
                 TextInput::make('end_prize_name')->label(fn (Get $get) => $get('type') === 'instant' ? 'End prize (optional draw at the close)' : 'Prize')

@@ -12,6 +12,7 @@ use App\Services\Fulfilment;
 use App\Services\Orders;
 use App\Services\PlayCheck;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -181,6 +182,66 @@ class OrdersTest extends TestCase
         $this->assertSame($a['order']->id, $b['order']->id);
         $this->assertSame(900, $this->wallet()->total($u));
         $this->assertSame(1, Order::query()->count());
+    }
+
+    /**
+     * Bug (overnight review): a double tap sends the same request twice at once. Both passed the "already made?"
+     * check before either was saved, so the second hit the unique index and the player saw a server error. Now
+     * the second, waiting on the wallet lock, finds the first and answers with it.
+     */
+    public function test_the_same_request_arriving_twice_at_once_answers_with_one_order(): void
+    {
+        $u = $this->player();
+        $this->topUp($u, 1000);
+        $c = $this->competition('draw');
+        $other = null;
+        // Stand-in for the other request: it saves its order just after this one checked, before this one saves.
+        $done = false;
+        // Stand-in for the other request: it saves its order just after this one has looked for it and found none.
+        DB::listen(function ($q) use (&$other, &$done, $u) {
+            if (! $done && str_contains($q->sql, 'request_id') && str_starts_with(strtolower($q->sql), 'select') && in_array('double-tap', $q->bindings, true)) {
+                $done = true;
+                $other = Order::query()->forceCreate(['number' => Order::newNumber('CP'), 'user_id' => $u->id, 'order_type' => 'tickets',
+                    'status' => 'pending_payment', 'total_pence' => 100, 'card_pence' => 100, 'request_id' => 'double-tap', 'gateway_url' => 'https://pay.example/x']);
+            }
+        });
+        $r = $this->buy($u, $c, 4, rid: 'double-tap');
+        $this->assertSame($other->id, $r['order']->id);
+        $this->assertSame(1, Order::query()->where('request_id', 'double-tap')->count());
+        $this->assertSame(1000, $this->wallet()->total($u), 'nothing taken for the duplicate');
+    }
+
+    /**
+     * Overnight review: a card payment opened before the player self-excluded (or took a break) and finished after
+     * it. The money is taken by then, so the order is confirmed, but a person is told to look at it (Code 1.6).
+     */
+    public function test_a_card_payment_finished_after_self_exclusion_is_flagged_for_a_person(): void
+    {
+        $u = $this->player();
+        $c = $this->competition('draw', ['price_pence' => 100]);
+        $o = $this->buy($u, $c, 5, 'card', false)['order'];
+        $this->actingAs($u)->postJson('/api/me/self-exclude', ['months' => 6])->assertOk();
+        $this->gateway()->settle($o->gateway_ref, 'paid');
+        $o = $this->orders()->syncWithGateway($o->refresh());
+        $this->assertSame('paid', $o->status);
+        $this->assertTrue((bool) $o->needs_attention);
+        $this->assertStringContainsString('self-excluded', (string) $o->attention_reason);
+        // That note is for staff: the player's order page only says "we're sorting it" when tickets are really missing.
+        $this->assertFalse($this->actingAs($u)->getJson('/api/orders/'.$o->number)->assertOk()->json('needsAttention'));
+        $o->lines()->update(['entry_group_ref' => null, 'tickets' => null]);
+        $this->assertTrue($this->actingAs($u)->getJson('/api/orders/'.$o->number)->assertOk()->json('needsAttention'));
+    }
+
+    /**
+     * Overnight review: the ledger's reason holds 120 characters, and an instant win's line is "Instant win · " plus the
+     * prize name (up to 120). On MySQL a long prize name failed the whole payment. Reasons now keep their start.
+     */
+    public function test_a_long_prize_name_never_fails_a_payment(): void
+    {
+        $long = str_repeat('Brand New Premium Gaming Bundle With Extras ', 3); // 132 characters
+        $entry = $this->wallet()->credit($this->player(), 'winnings', 500, 'Instant win · '.mb_substr($long, 0, 120), 'test:long-reason');
+        $this->assertSame(120, mb_strlen($entry->reason));
+        $this->assertStringStartsWith('Instant win · Brand New', $entry->reason);
     }
 
     /** @return iterable<string, array{0: array<string, mixed>, 1: string}> */

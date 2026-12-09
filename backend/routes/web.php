@@ -65,18 +65,20 @@ Route::middleware('web')->group(function () {
         $period = array_key_exists((string) request('period'), Reports::PERIODS) ? request('period') : 'month';
         [$from, $to] = $r->range($period);
         $rows = match ($what) {
-            'orders' => $r->orderRows($from, $to),
-            'competitions' => [['Competition', 'Type', 'Status', 'Sold', 'Max', 'Sold %', 'Revenue £', 'Tickets/hour', 'Forecast sold', 'Forecast revenue £', 'Prize cost £', 'Break-even tickets', 'Profit so far £', 'Forecast profit £'],
+            // SOW 2.16: figures only (no players area) means no emails here.
+            'orders' => $r->orderRows($from, $to, Roles::can($user, 'players')),
+            'competitions' => [['Competition', 'Type', 'Status', 'Sold', 'Max', 'Sold %', 'Revenue £', 'Tickets/hour', 'Forecast sold', 'Forecast revenue £', 'Prize cost £', 'Donation so far £', 'Donation forecast £', 'Break-even tickets', 'Profit so far £', 'Forecast profit £'],
                 ...$r->competitions()->map(fn ($c) => [$c['title'], $c['type'], $c['status'], $c['sold'], $c['max'], $c['soldPct'], $c['revenue'] / 100, $c['perHour'],
-                    $c['forecastSold'], $c['forecastRevenue'] / 100, $c['prizeCost'] / 100, $c['breakEvenTickets'], $c['profitSoFar'] / 100, $c['forecastProfit'] / 100])->all()],
-            'segments' => app(Segments::class)->rows((string) request('segment', 'all')),
+                    $c['forecastSold'], $c['forecastRevenue'] / 100, $c['prizeCost'] / 100, $c['donation'] / 100, $c['forecastDonation'] / 100, $c['breakEvenTickets'], $c['profitSoFar'] / 100, $c['forecastProfit'] / 100])->all()],
+            // Segments (emails and phones for the email and SMS platforms): the players or marketing area only.
+            'segments' => Roles::can($user, 'players') || Roles::can($user, 'marketing') ? app(Segments::class)->rows((string) request('segment', 'all')) : abort(403),
             // Amendment 2: daily totals for the accounts, as columns or as journal lines.
             'daily' => ($rows = $r->dailyTotals($from, $to)) ? [array_keys($rows[0]), ...array_map(fn ($row) => array_map(fn ($v) => is_int($v) ? $v / 100 : $v, array_values($row)), $rows)] : [['Date']],
             'journal' => $r->journal($from, $to),
             // SOW 2.14 (after): each finished competition against its plan and earlier ones.
-            'finished' => [['Competition', 'Type', 'Closed', 'Sold', 'Max', 'Sold %', 'Revenue £', 'Prizes £', 'Fees £', 'Other costs £', 'Gross profit £', 'Profit £', 'Margin %', 'Against plan £', 'Margin vs earlier (pts)'],
+            'finished' => [['Competition', 'Type', 'Closed', 'Sold', 'Max', 'Sold %', 'Revenue £', 'Prizes £', 'Fees £', 'Other costs £', 'Donation £', 'Gross profit £', 'Profit £', 'Margin %', 'Against plan £', 'Margin vs earlier (pts)'],
                 ...$r->finished($from, $to)->map(fn ($c) => [$c['title'], $c['type'], $c['closedAt']->timezone('Europe/London')->format('Y-m-d'), $c['sold'], $c['max'], $c['soldPct'],
-                    $c['revenue'] / 100, $c['prizes'] / 100, $c['fees'] / 100, $c['otherCosts'] / 100, $c['grossProfit'] / 100, $c['profit'] / 100, $c['marginPct'],
+                    $c['revenue'] / 100, $c['prizes'] / 100, $c['fees'] / 100, $c['otherCosts'] / 100, $c['donation'] / 100, $c['grossProfit'] / 100, $c['profit'] / 100, $c['marginPct'],
                     $c['vsPlan'] !== null ? $c['vsPlan'] / 100 : null, $c['vsEarlierPts']])->all()],
             default => abort(404),
         };
@@ -97,7 +99,7 @@ Route::middleware('web')->group(function () {
         [$from, $to, $pf, $pt] = $r->range($period);
 
         $data = ['period' => $period, 'company' => $r->company($from, $to), 'customers' => $r->customers($from, $to, $pf, $pt),
-            'competitions' => $r->competitions(), 'marketing' => $r->marketing($from, $to), 'headline' => $r->headline()];
+            'competitions' => $r->competitions(), 'marketing' => $r->marketing($from, $to), 'headline' => $r->headline(), 'trend' => $r->trend('day')];
         // SOW 2.14: the summary as a real PDF download (?pdf=1), or the printable page.
         if (request()->boolean('pdf')) {
             return Pdf::loadView('admin.report-print', $data + ['pdf' => true])->setPaper('a4')

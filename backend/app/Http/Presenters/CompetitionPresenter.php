@@ -9,6 +9,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Services\Bundles;
 use App\Services\CompetitionState;
+use App\Services\Donations;
 use App\Services\Fulfilment;
 use App\Services\PriceRules;
 use App\Services\Pricing;
@@ -53,10 +54,11 @@ final class CompetitionPresenter
             'membersOnly' => $c->members_only_tier_ids ? MembershipTier::query()->whereIn('id', $c->members_only_tier_ids)->orderBy('sort')->pluck('name')->all() : null,
             'topPrizePence' => $top ?: null,
             'subtitle' => $c->subtitle ?? ($c->isInstant() ? number_format((int) $c->prizes->sum('quantity')).' instant wins' : null),
-            'soldPercent' => $this->state->soldPercent($c),
-            // Brand Name shows players the entry cap and what's left (owner, 22 Nov 2026).
-            'maxTickets' => (int) $c->max_tickets,
-            'ticketsLeft' => $this->state->left($c),
+            // Shown unless the Client hides them for this competition (SOW 2.2); hidden means not sent at all, so
+            // they're private to anyone reading the API too. What's left gives both away, so it goes if either is hidden.
+            'soldPercent' => $c->show_sold_percent === false ? null : $this->state->soldPercent($c),
+            'maxTickets' => $c->show_ticket_limit === false ? null : (int) $c->max_tickets,
+            'ticketsLeft' => $c->show_sold_percent === false || $c->show_ticket_limit === false ? null : $this->state->left($c),
             'prizeCount' => $c->isInstant() ? (int) $c->prizes->sum('quantity') : null,
             'endPrize' => $c->isInstant() && $c->end_prize_name ? ['name' => $c->end_prize_name, 'valuePence' => (int) $c->end_prize_value_pence, 'count' => $c->endPrizeCount()] : null,
             'opensAt' => $c->opens_at?->toIso8601ZuluString(),
@@ -103,10 +105,14 @@ final class CompetitionPresenter
         return $this->summary($c) + [
             // Amendment 8: plain answers to how to watch and how the winner is announced.
             'howToWatch' => $c->hasDraw() ? ($c->watch_info ?: (string) Setting::get('draw_watch_default')) : null,
-            // SOW 2.4: the live stream (a link, never an embed: nothing third-party loads on the page) and, once
-            // drawn, the winners straight away with the draw record.
+            // SOW 2.4: the live stream link and, once drawn, the winners straight away with the draw record.
             'streamUrl' => $c->hasDraw() ? self::safeUrl($c->stream_url ?: (string) Setting::get('draw_stream_default')) : null,
+            // SOW 2.4 (9 Dec 2026): the stream player for the page itself. Only these players, and the page loads it
+            // only when the visitor presses play (nothing third-party before a choice).
+            'streamEmbedUrl' => $c->hasDraw() ? self::embeddable($c->stream_embed_url ?: (string) Setting::get('draw_stream_embed_default')) : null,
             'drawResult' => $this->drawResult($c, $v),
+            // SOW 2.20: the donation, with only the parts the Client shows (null when off).
+            'donation' => app(Donations::class)->forPlayers($c),
             'hasSkillQuestion' => $c->hasSkillQuestion(),
             // Amendment 4: the signed-in member's discounted ticket price, or null.
             'memberPricePence' => $this->memberPrice($c, $user),
@@ -129,6 +135,25 @@ final class CompetitionPresenter
     }
 
     /** Only https links to the stream. */
+    /** Stream players the page may show (the CSP in frontend/src/middleware.ts allows the same ones). */
+    public const STREAM_PLAYERS = [
+        'player.restream.io' => '#^/#',
+        'www.youtube-nocookie.com' => '#^/embed/#',
+        'www.youtube.com' => '#^/embed/#',
+        'www.facebook.com' => '#^/plugins/video\.php#',
+    ];
+
+    public static function embeddable(?string $u): ?string
+    {
+        $u = self::safeUrl($u);
+        $host = $u ? strtolower((string) parse_url($u, PHP_URL_HOST)) : null;
+        if (! $host || ! isset(self::STREAM_PLAYERS[$host]) || parse_url($u, PHP_URL_PORT) || parse_url($u, PHP_URL_USER)) {
+            return null;
+        }
+
+        return preg_match(self::STREAM_PLAYERS[$host], (string) parse_url($u, PHP_URL_PATH)) ? $u : null;
+    }
+
     private static function safeUrl(?string $u): ?string
     {
         return $u && str_starts_with($u, 'https://') && filter_var($u, FILTER_VALIDATE_URL) ? $u : null;

@@ -41,4 +41,15 @@ describe("Admin content on the real site", () => {
     expect(res.status).toBe(200);
     expect(text(html)).toContain("coming soon");
   });
+  it("logging out still signs this browser out when the server refuses it (an old security token, a tab left open)", async () => {
+    // Overnight review: a refused logout (419) left the session in the browser, so "Log Out" on a shared computer did nothing.
+    const b = new Browser(site.origin);
+    await b.api("/api/auth/login", { email: "player@example.com", password: "password123" });
+    b.jar.set("XSRF-TOKEN", "stale"); // Laravel refuses it (419)
+    const res = await fetch(site.origin + "/logout", { method: "POST", headers: { Cookie: b.cookie(), Origin: site.origin, "Content-Type": "application/x-www-form-urlencoded" }, redirect: "manual" });
+    expect(res.status).toBe(303);
+    (b as unknown as { store: (r: Response) => void }).store(res);
+    expect([...b.jar.keys()].some((k) => k.endsWith("_session")), "the session cookie is gone from this browser").toBe(false);
+    expect((await b.get("/account")).status).toBe(302);
+  });
 });

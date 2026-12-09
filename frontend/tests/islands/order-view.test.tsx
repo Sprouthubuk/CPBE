@@ -43,3 +43,14 @@ describe("order page: another live draw from the wallet", () => {
     expect(checkoutIds[1]).toBe(checkoutIds[0]);
   });
 });
+
+describe("order page: a refunded order", () => {
+  // Overnight review: a refunded order fell through to the paid view (tickets, "play" buttons). Now it says it was refunded.
+  it("says it was refunded and shows no tickets or games", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ data: [] }), { status: 200, headers: { "Content-Type": "application/json" } })));
+    render(<OrderView number="CP-1" initial={{ ...order, status: "refunded" }} />);
+    const box = await screen.findByTestId("order-refunded");
+    expect(box.textContent).toContain("Order Refunded");
+    expect(screen.queryByText("1")).toBeNull();
+  });
+});

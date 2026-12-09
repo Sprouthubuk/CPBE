@@ -87,6 +87,16 @@ export default function OrderView({ number, initial }: { number: string; initial
     );
   }
 
+  if (order.status === "refunded") {
+    return (
+      <div className="card card-p stack g12" style={{ alignItems: "center", textAlign: "center" }} data-testid="order-refunded">
+        <div className="h3">Order Refunded</div>
+        <p className="p">This order was refunded. A card payment goes back to your card (it can take a few working days to show); anything returned to your wallet is in your wallet history. Its tickets no longer count in draws still open.</p>
+        <a className="btn btn-o" href="/contact">Questions? Contact Us</a>
+      </div>
+    );
+  }
+
   if (order.needsAttention) {
     return (
       <div className="card card-p stack g12" data-testid="order-attention">

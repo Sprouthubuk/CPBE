@@ -27,6 +27,10 @@ final class ProfitPlanner
         'expectedSellPct' => 80,
         'targetMarginPct' => 30,
         'targetProfit' => 0,      // pence; 0 = none
+        // SOW 2.20: a donation, as a competition sets it (App\Services\Donations): fixed, per ticket, and milestones
+        // ('donationMilestones' => [['tickets' => n, 'pence' => p], ...], passed alongside these).
+        'donationFixed' => 0,
+        'donationPerTicket' => 0,
     ];
 
     /** @return array{levels: list<array<string, mixed>>, breakEvenPct: float|null, breakEvenTickets: int|null, for20: array|null, for30: array|null, fullProfit: int} */
@@ -38,6 +42,9 @@ final class ProfitPlanner
                 $i[$k] = max(0, (int) $i[$k]);
             }
         }
+        $i['donationMilestones'] = collect((array) ($in['donationMilestones'] ?? []))
+            ->map(fn ($r) => ['tickets' => max(0, (int) ($r['tickets'] ?? 0)), 'pence' => max(0, (int) ($r['pence'] ?? 0))])
+            ->filter(fn ($r) => $r['tickets'] > 0 && $r['pence'] > 0)->values()->all();
         $levels = [];
         foreach ([10, 20, 30, 40, 50, 60, 70, 80, 90, 100] as $pct) {
             $levels[] = ['pct' => $pct] + self::at($i, (int) floor($i['maxTickets'] * $pct / 100));
@@ -124,11 +131,13 @@ final class ProfitPlanner
         $fees = intdiv($revenue * $i['feeBp'], 10000) + $orders * $i['feeFixed'];
         $share = min(100, $i['cashAltSharePct']);
         $prize = $i['cashAltValue'] > 0 ? intdiv($i['prizeCost'] * (100 - $share) + $i['cashAltValue'] * $share, 100) : $i['prizeCost'];
-        $costs = $prize + $i['guaranteedPrizes'] + $i['marketing'] + $vat + $fees;
+        $donation = $i['donationFixed'] + $i['donationPerTicket'] * $sold
+            + array_sum(array_map(fn ($m) => $sold >= $m['tickets'] ? $m['pence'] : 0, $i['donationMilestones'] ?? []));
+        $costs = $prize + $i['guaranteedPrizes'] + $i['marketing'] + $vat + $fees + $donation;
         // The promotional tickets given away, valued at the ticket price (they earn nothing).
         $promoTickets = (int) floor($sold * min(100, $i['freeSharePct'] + $i['promoSharePct']) / 100);
 
-        return ['sold' => $sold, 'paid' => $paid, 'promoTickets' => $promoTickets, 'promoValue' => $promoTickets * $i['ticketPrice'], 'revenue' => $revenue, 'vat' => $vat, 'fees' => $fees, 'prizes' => $prize + $i['guaranteedPrizes'], 'costs' => $costs,
+        return ['sold' => $sold, 'paid' => $paid, 'promoTickets' => $promoTickets, 'promoValue' => $promoTickets * $i['ticketPrice'], 'revenue' => $revenue, 'vat' => $vat, 'fees' => $fees, 'prizes' => $prize + $i['guaranteedPrizes'], 'donation' => $donation, 'costs' => $costs,
             'profit' => $revenue - $costs, 'margin' => $revenue > 0 ? round(($revenue - $costs) * 100 / $revenue, 1) : null,
             'effectivePrice' => $sold > 0 ? intdiv($revenue, $sold) : 0];
     }

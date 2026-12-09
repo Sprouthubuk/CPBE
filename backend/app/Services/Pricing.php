@@ -56,8 +56,8 @@ final class Pricing
         $owner = $user?->ownerRef();
         // Amendment 4: the member's tier whose perks apply now (ticket discount, members-only competitions).
         $m = $user ? Membership::query()->with('tier')->where('user_id', $user->id)->whereIn('status', Membership::CURRENT)->latest('id')->first() : null;
-        $tier = $m && $m->perksOn() ? $m->tier : null;
-        $discountPct = (int) ($tier?->ticket_discount_pct ?? 0);
+        $memberTier = $m && $m->perksOn() ? $m->tier : null;
+        $discountPct = (int) ($memberTier?->ticket_discount_pct ?? 0);
         $out = [];
         $problems = [];
         $subtotal = 0;
@@ -75,7 +75,7 @@ final class Pricing
             $status = $this->state->status($c);
             $membersOnly = array_map('intval', (array) ($c->members_only_tier_ids ?? []));
             $closed = match (true) {
-                $membersOnly !== [] && ! in_array((int) $tier?->id, $membersOnly, true) => 'This competition is for members only. You can still enter free by post.',
+                $membersOnly !== [] && ! in_array((int) $memberTier?->id, $membersOnly, true) => 'This competition is for members only. You can still enter free by post.',
                 $status === 'sold_out' => 'Sold out.',
                 $status !== 'live' => 'This competition is closed.',
                 $max === 0 && $this->state->left($c) - $this->state->reserved($c) <= 0 => 'The last tickets are being paid for right now. Try again in a few minutes.',
@@ -95,12 +95,12 @@ final class Pricing
 
             if (isset($bundleIds[$id])) {
                 $offer = collect($offers)->firstWhere('tier.id', $bundleIds[$id]);
-                $tier = $offer['tier'] ?? BundleTier::query()->find($bundleIds[$id]);
-                $paid = $offer['paid'] ?? (int) ($tier?->paid_qty ?? 0);
-                $free = $offer['free'] ?? (int) ($tier?->free_qty ?? 0);
+                $bundleTier = $offer['tier'] ?? BundleTier::query()->find($bundleIds[$id]);
+                $paid = $offer['paid'] ?? (int) ($bundleTier?->paid_qty ?? 0);
+                $free = $offer['free'] ?? (int) ($bundleTier?->free_qty ?? 0);
                 $problem = $closed ?? ($offer ? null : 'This bundle is no longer available. Please choose a smaller one.');
                 $line = $paid * $unit;
-                $out[] = $this->line($c, $unit, $paid + $free, $line, $problem, ['bundleId' => $tier?->id, 'bundleLabel' => $offer['label'] ?? $tier?->displayLabel(), 'paidQuantity' => $paid, 'freeQuantity' => $free])
+                $out[] = $this->line($c, $unit, $paid + $free, $line, $problem, ['bundleId' => $bundleTier?->id, 'bundleLabel' => $offer['label'] ?? $bundleTier?->displayLabel(), 'paidQuantity' => $paid, 'freeQuantity' => $free])
                     + ['upgrade' => $problem ? null : $this->upgrade($unit, $offers, $paid, $paid + $free)];
                 $subtotal += $line;
                 $count += $paid + $free;

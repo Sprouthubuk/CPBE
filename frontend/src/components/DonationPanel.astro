@@ -1,0 +1,29 @@
+---
+// SOW 2.20: what this competition donates, with only the parts the Client shows. The figures come from the server.
+import type { Donation } from "../lib/types";
+import { formatCount, formatPence } from "../lib/money";
+interface Props { d: Donation }
+const { d } = Astro.props;
+const money = (p: number) => formatPence(p, { short: false });
+---
+<div class="panel donation" data-testid="donation">
+  <div class="panel-hd"><span>Supporting <b data-wg-notranslate translate="no">{d.cause}</b></span></div>
+  <p class="donation-amount"><strong>{money(d.amountPence)}</strong> donated{d.targetPence !== null ? <> of a {money(d.targetPence)} target</> : " so far"}</p>
+  {d.percent !== null && <>
+    <div class="bar" role="progressbar" aria-label="Donation target reached" aria-valuemin="0" aria-valuemax="100" aria-valuenow={d.percent}><div style={`width:${Math.max(d.percent, 2)}%`}></div></div>
+    <p class="donation-pct" data-testid="donation-percent"><strong>{d.percent}%</strong> of the target reached</p>
+  </>}
+  <ul class="donation-how">
+    {d.perTicketPence !== null && <li>{money(d.perTicketPence)} for every ticket sold</li>}
+    {d.nextMilestone && <li>{money(d.nextMilestone.pence)} more when {formatCount(d.nextMilestone.tickets)} tickets are sold</li>}
+    {d.milestones && d.milestones.length > 1 && !d.nextMilestone && <li>Every sales milestone reached</li>}
+  </ul>
+</div>
+<style>
+  .donation-amount { margin: 6px 0 10px; font-size: 16px; }
+  .donation-amount strong { font-size: 22px; }
+  .donation-pct { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+  .donation-pct strong { color: var(--text); }
+  .donation-how { margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 14px; }
+  .donation-how:empty { display: none; }
+</style>

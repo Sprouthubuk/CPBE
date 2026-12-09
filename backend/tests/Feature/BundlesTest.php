@@ -194,6 +194,26 @@ class BundlesTest extends TestCase
         $this->assertStringNotContainsString('maxQuantity', $price);
     }
 
+    public function test_the_percentage_sold_and_ticket_limit_can_each_be_hidden_and_then_are_not_sent(): void
+    {
+        // SOW 2.2 (9 Dec 2026): show or hide each one per competition. Hidden means not in the API at all.
+        $u = $this->player();
+        $this->topUp($u, 10000);
+        $c = $this->draw(['max_tickets' => 1000, 'max_per_person' => 1000]);
+        $this->buy($u, $c, ['quantity' => 100])->assertCreated();
+        $this->app['auth']->forgetGuards();
+        $get = fn () => $this->getJson('/api/competitions/'.$c->slug)->assertOk()->json();
+        $pick = fn (array $j) => [$j['soldPercent'], $j['maxTickets'], $j['ticketsLeft']];
+
+        $this->assertSame([10, 1000, 900], $pick($get()));
+        $c->update(['show_sold_percent' => false]);
+        $this->assertSame([null, 1000, null], $pick($get()), 'what\'s left would give the percentage away');
+        $c->update(['show_sold_percent' => true, 'show_ticket_limit' => false]);
+        $this->assertSame([10, null, null], $pick($get()));
+        $listed = collect($this->getJson('/api/competitions')->json('data'))->firstWhere('slug', $c->slug);
+        $this->assertSame([10, null, null], $pick($listed));
+    }
+
     public function test_sold_percent_rounds_down_and_is_100_only_when_sold_out(): void
     {
         $u = $this->player();

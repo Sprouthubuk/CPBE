@@ -9,6 +9,8 @@ use App\Models\MembershipTier;
 use App\Models\Order;
 use App\Models\User;
 use App\Models\Voucher;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -80,18 +82,25 @@ class Memberships
     public function join(User $user, MembershipTier $tier, string $payWith): Order
     {
         $this->assertCanPay($user);
-        if ($this->current($user)) {
-            throw new RefusedException('You already have a membership. Change it from your account.', 'membership_exists');
-        }
         if ($why = $this->ineligible($user, $tier)) {
             throw new RefusedException($why, 'membership_ineligible');
         }
-        $this->assertWallet($user, $payWith, $tier->price_pence);
-        // An earlier unpaid attempt is replaced.
-        Membership::query()->where('user_id', $user->id)->where('status', 'pending')->update(['status' => 'cancelled', 'ended_at' => now(), 'end_reason' => 'never paid']);
-        $m = Membership::query()->create(['user_id' => $user->id, 'membership_tier_id' => $tier->id, 'status' => 'pending', 'pay_with' => $payWith]);
+        // Under the player's lock, so a double tap can't join (and pay from the wallet) twice: the second waits, then
+        // finds the first membership. A wallet join is paid inside the same lock; a card join waits for its page.
+        $joined = DB::transaction(function () use ($user, $tier, $payWith) {
+            $this->wallet->lock($user->id);
+            if ($this->current($user)) {
+                throw new RefusedException('You already have a membership. Change it from your account.', 'membership_exists');
+            }
+            $this->assertWallet($user, $payWith, $tier->price_pence);
+            // An earlier unpaid attempt is replaced.
+            Membership::query()->where('user_id', $user->id)->where('status', 'pending')->update(['status' => 'cancelled', 'ended_at' => now(), 'end_reason' => 'never paid']);
+            $m = Membership::query()->create(['user_id' => $user->id, 'membership_tier_id' => $tier->id, 'status' => 'pending', 'pay_with' => $payWith]);
 
-        return $this->orders->membershipPayment($user, $m, $tier, $tier->price_pence, 'join', $payWith);
+            return $payWith === 'wallet' ? $this->orders->membershipPayment($user, $m, $tier, $tier->price_pence, 'join', 'wallet') : $m;
+        });
+
+        return $joined instanceof Order ? $joined : $this->orders->membershipPayment($user, $joined, $tier, $tier->price_pence, 'join', $payWith);
     }
 
     /**
@@ -99,6 +108,20 @@ class Memberships
      * or the payment page), and the new tier applies once it's paid. Its full price applies from the next renewal.
      */
     public function upgrade(User $user, MembershipTier $tier): ?Order
+    {
+        // One change at a time per player: a double tap would otherwise charge the stored card twice.
+        $lock = Cache::lock('membership-change:'.$user->id, 60);
+        if (! $lock->get()) {
+            throw new RefusedException('Your last change is still going through. Please wait a moment.', 'membership_busy', 409);
+        }
+        try {
+            return $this->upgradeNow($user, $tier);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function upgradeNow(User $user, MembershipTier $tier): ?Order
     {
         $this->assertCanPay($user);
         $m = $this->current($user);
@@ -122,7 +145,11 @@ class Memberships
         }
         if ($m->gateway_parent_ref) {
             $order = $this->orders->membershipPayment($user, $m, $tier, $pence, 'upgrade', 'stored');
-            if (! $this->orders->chargeRenewal($m, $order)) {
+            $paid = $this->orders->chargeRenewal($m, $order);
+            if ($paid === null) {
+                throw new RefusedException('We couldn’t confirm the payment for the upgrade. We’ll check it and email you; nothing more will be taken.', 'membership_payment_unconfirmed', 503);
+            }
+            if (! $paid) {
                 throw new RefusedException('Your card was declined for the upgrade. Nothing has changed.', 'membership_payment_failed');
             }
 
@@ -281,8 +308,15 @@ class Memberships
             }
             if ($m->gateway_parent_ref) {
                 $order = $this->orders->membershipPayment($user, $m, $tier, $tier->price_pence, 'renewal', 'stored');
-                if ($this->orders->chargeRenewal($m, $order)) {
+                $paid = $this->orders->chargeRenewal($m, $order);
+                if ($paid) {
                     return true;
+                }
+                if ($paid === null) {
+                    // No answer: it may have been taken. Perks wait and nothing retries until a person has checked.
+                    $m->forceFill(['status' => 'past_due', 'next_attempt_at' => null])->save();
+
+                    return false;
                 }
             }
         } catch (RefusedException $e) {

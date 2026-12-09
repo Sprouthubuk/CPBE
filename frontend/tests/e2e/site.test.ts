@@ -165,3 +165,45 @@ describe("site-wide rules", () => {
     expect(html).toMatch(/Seed fingerprint/);
   });
 });
+
+describe("display options (SOW 2.2)", () => {
+  it("a competition with its percentage sold and ticket limit hidden shows neither, on its page or its card", async () => {
+    const b = new Browser(site.origin);
+    const page = text((await b.page("/competitions/250-tax-free-cash")).html);
+    expect(page).not.toMatch(/% sold|Max [\d,]+ entries| left\b|null/);
+    expect(page).toContain("Winner picked at random");
+    const list = (await b.page("/competitions")).html;
+    const card = list.slice(list.indexOf("/competitions/250-tax-free-cash"));
+    expect(text(card.slice(0, card.indexOf("</article>")))).not.toMatch(/% sold|MAX [\d,]+| left\b|null/);
+    // Another draw still shows both.
+    expect(text((await b.page("/competitions/pro-dartboard-bundle")).html)).toMatch(/Max [\d,]+ entries/);
+  });
+});
+
+describe("donations (SOW 2.20)", () => {
+  it("a competition that donates shows the cause, the amount, the target and the next milestone; others show nothing", async () => {
+    const b = new Browser(site.origin);
+    const t = text((await b.page("/competitions/pro-dartboard-bundle")).html);
+    expect(t).toContain("Supporting The Children’s Hospital");
+    expect(t).toMatch(/£412\.50 donated of a £1,000 target/);
+    expect(t).toContain("41% of the target reached");
+    expect(t).toContain("£0.10 for every ticket sold");
+    expect(t).toContain("£250 more when 500 tickets are sold");
+    expect((await b.page("/competitions/tungsten-darts-set")).html).not.toContain('data-testid="donation"');
+  });
+});
+
+
+describe("live stream on the page (SOW 2.4)", () => {
+  it("a live draw offers its stream player, which loads only when the visitor presses play; the CSP allows only those players", async () => {
+    const b = new Browser(site.origin);
+    const res = await b.page("/competitions/pro-dartboard-bundle");
+    expect(res.html).toContain('data-testid="live-stream"');
+    expect(res.html).toContain('data-src="https://player.restream.io/?token=example"');
+    expect(res.html).not.toMatch(/<iframe[^>]+restream/); // nothing from Restream until they press play
+    expect(text(res.html)).toContain("Play The Live Stream");
+    expect(text(res.html)).toContain("You can also watch it live on this page");
+    expect(res.html).toContain('href="#watch-live"');
+    expect((await b.page("/competitions/treble-twenty-cash-claw")).html).not.toContain('data-testid="live-stream"');
+  });
+});

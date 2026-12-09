@@ -186,7 +186,8 @@ class ReportsTest extends TestCase
         $this->get('/admin/reports/export/orders.csv?period=month')->assertOk()->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
         $x = $this->get('/admin/reports/export/competitions.xlsx?period=month')->assertOk();
         $this->assertStringContainsString('spreadsheetml', $x->headers->get('Content-Type'));
-        $this->get('/admin/reports/export/segments.csv?segment=all')->assertOk();
+        // Customer segments hold emails and phones: not for the finance role (no players or marketing area).
+        $this->get('/admin/reports/export/segments.csv?segment=all')->assertForbidden();
         $this->get('/admin/reports/print?period=week')->assertOk()->assertSee('Business Report');
         $this->get('/admin/profit-planner')->assertOk();
         Livewire::test(PlannerPage::class)->call('addOption')->set('options.0.ticketPrice', '2.00')->assertOk()->assertSee('Break-even');

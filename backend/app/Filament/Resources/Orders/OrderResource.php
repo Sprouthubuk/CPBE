@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Orders;
 
 use App\Filament\Resources\Orders\Pages\ListOrders;
 use App\Filament\Support\Money;
+use App\Filament\Support\Person;
 use App\Models\AdminAction;
 use App\Models\Dispute;
 use App\Models\Order;
@@ -66,7 +67,7 @@ class OrderResource extends Resource
             ->defaultSort('created_at', 'desc')
             ->columns([
                 TextColumn::make('number')->searchable()->copyable(),
-                TextColumn::make('user.email')->label('Player')->searchable(),
+                Person::column(), // SOW 2.16: "Player N" without the players area
                 TextColumn::make('order_type')->label('Type')->badge(),
                 TextColumn::make('status')->badge()->color(fn (string $state) => ['paid' => 'success', 'pending_payment' => 'warning', 'created' => 'warning', 'refunded' => 'info'][$state] ?? 'gray'),
                 TextColumn::make('total_pence')->label('Total')->formatStateUsing(fn ($state) => Money::show($state)),
@@ -87,6 +88,19 @@ class OrderResource extends Resource
                     ->action(function (Order $o) {
                         $o = app(Orders::class)->syncWithGateway($o);
                         Notification::make()->title('Order is '.$o->status)->send();
+                    }),
+                // SOW 2.16: refunds recorded in the admin and processed through the payment provider.
+                Action::make('refund')->label('Record a refund')->icon(Heroicon::OutlinedReceiptRefund)->color('warning')
+                    ->visible(fn (Order $o) => $o->status === 'paid' && Roles::allows('finance'))
+                    ->modalDescription(fn (Order $o) => ($o->card_pence > 0 ? 'Pay back '.Money::show($o->card_pence).' to the card in Cashflows yourself; this records it. ' : '')
+                        .($o->isDeposit() ? 'The top-up comes back out of the wallet (what is left of it). '
+                            : ($o->wallet_pence > 0 ? Money::show($o->wallet_pence).' goes back to the wallet balances it came from. ' : ''))
+                        .($o->order_type === 'membership' ? 'The membership itself carries on: end it from Memberships if it should stop. '
+                            : 'Referral and loyalty rewards from it are reversed, and its tickets come out of any draw still open (you’re told about any that can’t).'))
+                    ->schema([Textarea::make('reason')->required()->maxLength(300)])
+                    ->action(function (Order $o, array $data) {
+                        app(Orders::class)->recordRefund($o, auth()->user(), $data['reason']);
+                        Notification::make()->success()->title('Refund recorded for '.$o->number)->send();
                     }),
                 Action::make('dispute')->label('Log a dispute')->icon(Heroicon::OutlinedShieldExclamation)->color('danger')
                     ->visible(fn (Order $o) => $o->status === 'paid' && $o->card_pence > 0 && Roles::allows('finance'))

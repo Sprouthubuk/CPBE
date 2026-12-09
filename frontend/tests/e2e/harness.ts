@@ -33,7 +33,7 @@ async function waitFor(url: string, ms = 20000) {
  * local beacon.
  */
 /** `features`: switch Vault Case and Refer a Friend on in the Laravel test database (they start off, as on the real site). */
-export async function startSite(backend: "mock" | "laravel" = "mock", opts: { features?: boolean; pixel?: string; tinker?: string } = {}): Promise<Site> {
+export async function startSite(backend: "mock" | "laravel" = "mock", opts: { features?: boolean; pixel?: string; tinker?: string; season?: string; broken?: string; apiTimeoutMs?: number } = {}): Promise<Site> {
   const [apiPort, astroPort, proxyPort] = [await free(), await free(), await free()];
   const origin = `http://127.0.0.1:${proxyPort}`;
   const env = { ...process.env, MOCK_API_PORT: String(apiPort), PUBLIC_SITE_URL: origin, API_INTERNAL_URL: `http://127.0.0.1:${apiPort}`, HOST: "127.0.0.1", PORT: String(astroPort) };
@@ -73,13 +73,13 @@ export async function startSite(backend: "mock" | "laravel" = "mock", opts: { fe
     // Laravel's own router script for PHP's built-in server; it expects to run from public/.
     api = spawn("php", ["-S", `127.0.0.1:${apiPort}`, "-t", ".", path.join(be, "vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php")], { cwd: path.join(be, "public"), env: lenv, stdio: "pipe" });
   } else {
-    api = spawn(process.execPath, [path.join(ROOT, "mock-api/server.mjs")], { env, stdio: "pipe" });
+    api = spawn(process.execPath, [path.join(ROOT, "mock-api/server.mjs")], { env: { ...env, MOCK_SEASON: opts.season ?? "", MOCK_BROKEN: opts.broken ?? "" }, stdio: "pipe" });
   }
-  const astro: ChildProcess = spawn(process.execPath, [path.join(ROOT, "dist/server/entry.mjs")], { env, stdio: "pipe" });
+  const astro: ChildProcess = spawn(process.execPath, [path.join(ROOT, "dist/server/entry.mjs")], { env: { ...env, ...(opts.apiTimeoutMs ? { API_TIMEOUT_MS: String(opts.apiTimeoutMs) } : {}) }, stdio: "pipe" });
   let astroErr = "";
   astro.stderr?.on("data", (d) => { astroErr += d; });
   await waitFor(`http://127.0.0.1:${apiPort}/api/site`);
-  await waitFor(`http://127.0.0.1:${astroPort}/`).catch((e) => { throw new Error(`${e.message}\n${astroErr}`); });
+  await waitFor(`http://127.0.0.1:${astroPort}${opts.broken ? "/robots.txt" : "/"}`).catch((e) => { throw new Error(`${e.message}\n${astroErr}`); });
 
   const proxy = http.createServer((req, res) => {
     const port = API_ROUTES.test(req.url ?? "/") ? apiPort : astroPort;

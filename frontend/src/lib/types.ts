@@ -37,11 +37,12 @@ export interface CompetitionSummary {
   topPrizePence: Pence | null;
   /** Shown under the price, e.g. "£50 cash alternative" or "2,516 wins". */
   subtitle: string | null;
-  /** Rounded down; 100 only when it has actually sold out. */
-  soldPercent: number;
-  /** The entry cap (max tickets) and how many are left. Brand Name shows both (owner, 22 Nov 2026). */
-  maxTickets: number;
-  ticketsLeft: number;
+  /** Rounded down; 100 only when it has actually sold out. Null when the Client hides it (SOW 2.2). */
+  soldPercent: number | null;
+  /** The entry cap (max tickets). Null when the Client hides the ticket limit (SOW 2.2). */
+  maxTickets: number | null;
+  /** How many are left. Null when either of the two above is hidden, since it would give them away. */
+  ticketsLeft: number | null;
   /** Instant wins: how many instant prizes there are in total. Null for draws. */
   prizeCount: number | null;
   /** Instant wins with an end prize: what is drawn at the close, and for how many winners. Null otherwise. */
@@ -86,8 +87,18 @@ export interface CompetitionDetail extends CompetitionSummary {
   howToPlay: string | null;
   /** Amendment 8: how to watch the draw (draws), and how the winner is announced. */
   howToWatch?: string | null;
-  /** SOW 2.4: https link to the live stream of the draw (a link only, never embedded), or null. */
+  /** SOW 2.4: https link to the live stream of the draw, or null. */
   streamUrl?: string | null;
+  /**
+   * SOW 2.4 (9 Dec 2026): the stream player to show on the page (Restream, YouTube embed or Facebook video player
+   * only), loaded only when the visitor presses play. Null for instant wins or when none is set.
+   */
+  streamEmbedUrl?: string | null;
+  /**
+   * SOW 2.20: the donation, with only the parts the Client shows (a hidden part is null). Null when the competition
+   * doesn't donate or the Client hides it.
+   */
+  donation?: Donation | null;
   /** SOW 2.4: the end prize winners, shown as soon as the draw is made, with the draw record. Null before. */
   drawResult?: DrawResult | null;
   /** Amendment 4: the signed-in member's discounted ticket price, or null. */
@@ -137,6 +148,8 @@ export interface SiteInfo {
   memberships: boolean;
   /** SOW 3.3: Google tags set in the admin (loaded only after cookie consent), or null. */
   google: { gtmId: string | null; ga4Id: string | null; adsId: string | null; adsPurchaseLabel: string | null } | null;
+  /** SOW 2.1: the seasonal look switched on in the admin (Christmas, Black Friday or the Client's own), or null. */
+  season: Season | null;
   /** SOW 2.16: the announcement bar text (and an optional link on this site) set in the admin, or null. */
   announcement: { text: string; link: string | null } | null;
   /** SOW 2.17: the language switcher (Weglot), or null while it isn't set up. */
@@ -499,4 +512,26 @@ export interface ApiError {
   message: string;
   errors?: Record<string, string[]>;
   code?: string;
+}
+
+/** SOW 2.20: what a competition donates. Worked out by the server (App\Services\Donations). */
+export interface Donation {
+  cause: string;
+  /** Donated so far: the fixed amount, plus each ticket sold, plus each milestone reached. */
+  amountPence: Pence;
+  targetPence: Pence | null;
+  /** Of the target, rounded down, at most 100. */
+  percent: number | null;
+  perTicketPence: Pence | null;
+  milestones: { tickets: number; pence: Pence }[] | null;
+  nextMilestone: { tickets: number; pence: Pence } | null;
+}
+
+/** SOW 2.1: a seasonal look. The colour is a #RRGGBB hex, the link a path on this site, the image on this site. */
+export interface Season {
+  theme: "christmas" | "black_friday" | "custom";
+  colour: string;
+  bannerText: string | null;
+  bannerLink: string | null;
+  image: string | null;
 }

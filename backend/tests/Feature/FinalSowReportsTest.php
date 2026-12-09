@@ -8,10 +8,13 @@ use App\Filament\Resources\ReportsAdmin\Pages\ListCostEntries;
 use App\Models\AdminAction;
 use App\Models\Competition;
 use App\Models\CostEntry;
+use App\Models\MembershipTier;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\Orders;
 use App\Services\ProfitPlanner;
 use App\Services\Reports;
+use App\Services\Wallet;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Facades\Filament;
 use Illuminate\Support\Str;
@@ -120,6 +123,101 @@ class FinalSowReportsTest extends TestCase
             $this->assertStringStartsWith('%PDF', $res->getContent());
         }
         $this->get('/admin/reports/export/finished.xlsx?period=all')->assertOk();
+    }
+
+    /** SOW 2.14 (9 Dec 2026): graphs as well as figures, before (planner), during (competitions) and after (finished). */
+    public function test_the_dashboards_and_competition_analysis_show_graphs_as_well_as_figures(): void
+    {
+        $live = $this->competition('draw', ['title' => 'Live Graph Draw', 'price_pence' => 100, 'max_tickets' => 1000, 'max_per_person' => 1000, 'prize_cost_pence' => 5000, 'closes_at' => now()->addDays(3)]);
+        $done = $this->competition('draw', ['title' => 'Finished Graph Draw', 'price_pence' => 100, 'max_tickets' => 100, 'max_per_person' => 100, 'prize_cost_pence' => 2000, 'closes_at' => now()->addMinutes(30)]);
+        $this->sale($this->player(), $live, 7);
+        $this->sale($this->player(), $done, 40);
+        $this->travel(1)->hours();
+        $this->adminIn('manager');
+
+        $charts = fn ($html) => substr_count($html, '<svg');
+        $overview = Livewire::test(BusinessReports::class)->set('period', 'all')->html();
+        foreach (['chart-trend', 'chart-company', 'chart-costs'] as $id) {
+            $this->assertStringContainsString('data-testid="'.$id.'"', $overview, $id);
+        }
+        $this->assertStringContainsString('Sales · ', $overview, 'each bar names its own figure');
+        $this->assertStringContainsString('£47', $overview);
+
+        $comp = Livewire::test(BusinessReports::class)->set('tab', 'competitions')->html();
+        foreach (['chart-sell-through', 'chart-profit', 'chart-scenarios'] as $id) {
+            $this->assertStringContainsString('data-testid="'.$id.'"', $comp, $id);
+        }
+        $this->assertStringContainsString('Sold now · Live Graph Draw: 0.7%', $comp);
+
+        $fin = Livewire::test(BusinessReports::class)->set('tab', 'finished')->set('period', 'all')->html();
+        $this->assertStringContainsString('data-testid="chart-finished"', $fin);
+        $this->assertStringContainsString('Revenue · Finished Graph Draw: £40', $fin);
+
+        $cust = Livewire::test(BusinessReports::class)->set('tab', 'customers')->html();
+        $this->assertStringContainsString('data-testid="chart-frequency"', $cust);
+
+        $plan = Livewire::test(PlannerPage::class)->set('load', (string) $live->id)->html();
+        $this->assertStringContainsString('data-testid="chart-planner"', $plan);
+        $this->assertGreaterThan(0, $charts($plan));
+
+        $print = $this->get('/admin/reports/print?period=all')->assertOk()->getContent();
+        $this->assertGreaterThanOrEqual(3, $charts($print));
+        $pdf = $this->get('/admin/reports/print?period=all&pdf=1')->assertOk();
+        $this->assertStringStartsWith('%PDF', $pdf->getContent());
+        if ($dir = getenv('CHART_PREVIEWS')) {
+            file_put_contents($dir.'/report.pdf', $pdf->getContent());
+            foreach (['overview' => $overview, 'competitions' => $comp, 'finished' => $fin, 'planner' => $plan] as $name => $html) {
+                file_put_contents($dir.'/'.$name.'.html', '<body style="font-family:sans-serif;--primary-500:#16a34a;max-width:900px">'.$html);
+            }
+        }
+    }
+
+    /** SOW 2.14 (during): hourly, daily and weekly sales for one competition, as a graph, and live progress against its plan. */
+    public function test_the_sales_trend_can_be_shown_for_one_competition_with_its_plan_on_the_graphs(): void
+    {
+        $a = $this->competition('draw', ['title' => 'Trend A', 'price_pence' => 100, 'max_tickets' => 1000, 'max_per_person' => 1000]);
+        $b = $this->competition('draw', ['title' => 'Trend B', 'price_pence' => 200, 'max_tickets' => 1000, 'max_per_person' => 1000]);
+        $this->sale($this->player(), $a, 3);
+        $this->sale($this->player(), $b, 5);
+        $r = app(Reports::class);
+        $this->assertSame(300 + 1000, array_sum($r->trend('day')));
+        foreach (['hour', 'day', 'week'] as $by) {
+            $this->assertSame(300, array_sum($r->trend($by, $a)), $by);
+            $this->assertSame(1000, array_sum($r->trend($by, $b)), $by);
+        }
+
+        $b->forceFill(['plan' => ['expectedSold' => 800, 'expectedProfit' => 50000]])->save();
+        $this->adminIn('manager');
+        $html = Livewire::test(BusinessReports::class)->set('trendFor', (string) $a->id)->html();
+        $this->assertStringContainsString('Sales · ', $html);
+        $this->assertStringContainsString('Trend A', $html);
+        Livewire::test(BusinessReports::class)->set('trendFor', '999999')->assertSet('trendFor', null);
+        $comp = Livewire::test(BusinessReports::class)->set('tab', 'competitions')->html();
+        $this->assertStringContainsString('Plan by now · Trend B', $comp);
+        if ($dir = getenv('CHART_PREVIEWS')) {
+            file_put_contents($dir.'/plan.html', '<body style="font-family:sans-serif;--primary-500:#16a34a;max-width:900px">'.$comp);
+            file_put_contents($dir.'/trend-one.html', '<body style="font-family:sans-serif;--primary-500:#16a34a;max-width:900px">'.$html);
+        }
+        $this->assertStringContainsString('Planned profit · Trend B: £500', $comp);
+    }
+
+    /** Overnight review: a refunded membership payment stayed in membership revenue; it now comes off as a refund. */
+    public function test_a_refunded_membership_payment_comes_off_the_revenue(): void
+    {
+        $tier = MembershipTier::query()->create(['name' => 'Silver', 'price_pence' => 999, 'active' => true]);
+        $u = $this->player();
+        $this->topUp($u, 999);
+        $this->actingAs($u)->postJson('/api/me/membership', ['tierId' => $tier->id, 'payWith' => 'wallet'])->assertCreated();
+        $this->app['auth']->forgetGuards();
+        $order = Order::query()->where('order_type', 'membership')->firstOrFail();
+        $r = app(Reports::class);
+        $before = $r->company(...array_slice($r->range('month'), 0, 2));
+        $this->assertSame(999, $before['membershipRevenue']);
+        app(Orders::class)->recordRefund($order, $this->admin(), 'Joined by mistake');
+        $after = $r->company(...array_slice($r->range('month'), 0, 2));
+        $this->assertSame($before['netRevenue'] - 999, $after['netRevenue']);
+        $this->assertSame($before['refunds'] + 999, $after['refunds']);
+        $this->assertSame(999, app(Wallet::class)->balances($u)['deposit'], 'the wallet payment went back');
     }
 
     public function test_every_report_page_says_when_it_was_last_updated(): void

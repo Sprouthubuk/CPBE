@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Disputes;
 
 use App\Filament\Resources\Disputes\Pages\ListDisputes;
 use App\Filament\Support\Money;
+use App\Filament\Support\Person;
 use App\Models\Dispute;
 use App\Services\Disputes;
 use App\Support\Roles;
@@ -51,7 +52,7 @@ class DisputeResource extends Resource
         return $table->defaultSort('id', 'desc')->modifyQueryUsing(fn ($query) => $query->with('order.user'))->columns([
             TextColumn::make('created_at')->label('Logged')->dateTime('j M Y', 'Europe/London'),
             TextColumn::make('order.number')->label('Order')->searchable(),
-            TextColumn::make('order.user.email')->label('Player')->searchable(),
+            Person::column('order.user'),
             TextColumn::make('kind')->formatStateUsing(fn ($state) => Dispute::KINDS[$state] ?? $state),
             TextColumn::make('reference')->placeholder('—')->searchable(),
             TextColumn::make('amount_pence')->label('Amount')->formatStateUsing(fn ($state) => Money::show($state)),

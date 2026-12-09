@@ -38,7 +38,7 @@ against it; the Laravel feature tests must cover the same behaviour.
 | GET | `/api/entry-lists/{slug}?q=&page=` | `{ competition, data: EntryRow[], hasMore }` (no total); open from the first sale; names masked ("L*** P."); `prizeName` on an instant-win ticket that won |
 | GET | `/api/competitions/{slug}/winning-numbers?show=all\|won\|left&q=&prize=&page=` | `WinningNumbersPage` (`prize` = one prize's name). A paid win isn't named (here, in `/api/winners/instant` or as an entry list's `prizeName`) until its player has played the reveal, or for an hour: every instant prize's winning ticket number, public from publish, biggest prize first, 100 a page; `404` for draws |
 | GET | `/api/pages/{slug}` | `{ title, updatedAt, version, html, headings }` (terms, privacy, rules, cookies, free-entry) |
-| POST | `/api/contact` | `{ name, email, topic, message }` → `204`; rate limited |
+| POST | `/api/contact` | `{ name, email, kind?: "contact" \| "complaint", topic, orderNumber?, message }` → `201 { reference }` (SOW 2.21: also emailed to them with the reference; nothing they typed is repeated back except a form topic and a real order number, which is stored in capitals); rate limited per visitor (5 an hour) and per email address (5 a day) → `429` |
 
 `CompetitionDetail.prizes` lists the prize *tiers* and how many of each are won. Which ticket number
 wins each prize is public from publish (owner's decision, 18 Nov 2026) through `/winning-numbers`.
@@ -56,9 +56,18 @@ competition's own text, or the defaults from Admin → Settings → On Every Com
 is `[tierName]` when only members of those tiers may buy (null for everyone; postal entry stays open to all), and
 `CompetitionDetail.memberPricePence` is the signed-in member's price after their tier's ticket discount (null
 otherwise). SOW 2.4: `CompetitionDetail.streamUrl` is the https link to the draw's live stream (the competition's own
-or the Settings default; shown as a link, never embedded) and `drawResult` is null until the draw, then
+or the Settings default), and `streamEmbedUrl` is its player for the page (Restream, YouTube embed or Facebook video
+player only; the page loads it only when the visitor presses play) and `drawResult` is null until the draw, then
 `{ drawnAt, verifyUrl, recordUrl, winners: [{ name, prizeName, ticketNumber }] }`, where `recordUrl` is Verity's draw
 record (JSON) for anyone to download and check. Refusal for a non-member: "This competition is for members only. You can still enter free by post."
+
+SOW 2.20: `CompetitionDetail.donation` is null unless the competition donates and the Client shows it; otherwise
+`{ cause, amountPence, targetPence, percent, perTicketPence, milestones, nextMilestone }`, where each part the Client
+hides is null. The amount is the fixed amount, plus `perTicketPence` for every ticket sold, plus every milestone
+(`{ tickets, pence }`) reached; `percent` is of the target, rounded down and at most 100.
+SOW 2.2: `CompetitionSummary.soldPercent`, `maxTickets` and `ticketsLeft` are null when the Client hides them:
+`soldPercent` when the percentage sold is hidden, `maxTickets` when the ticket limit is hidden, and `ticketsLeft`
+when either is.
 
 ## Automatic pricing and offers (amendment 5)
 

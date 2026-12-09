@@ -121,7 +121,7 @@ final class Referrals
         $realMoney = $order->card_pence + $order->paid_deposit_pence + $order->paid_winnings_pence;
         $min = Settings::bounded('referral_min_purchase_pence', 0, 100000);
         if ($earlier || $realMoney < $min) {
-            // Only the friend's first order counts (owner's default, see docs/overnight-log.md).
+            // Only the friend's first order counts (the default; a referral scheme can set its own qualifying action).
             $ref->forceFill(['status' => 'missed', 'reasons' => [$earlier ? 'first order already made' : 'first order under the minimum']])->save();
 
             return;
@@ -390,7 +390,7 @@ final class Referrals
     /** Live draws a voucher can go into: on sale, room for its tickets, within the biggest-bundle share and the draw's promo ticket cap. */
     public function drawsFor(Voucher $v, User $user): array
     {
-        return Competition::query()->published()->where('type', 'draw')->orderBy('closes_at')->get()
+        return Competition::query()->published()->where('type', 'draw')->where('closes_at', '>', now())->orderBy('closes_at')->get()
             ->filter(fn (Competition $c) => (! $v->for_competition_id || $v->for_competition_id === $c->id) && $this->state->status($c) === 'live' && $this->state->canBuy($c, $user->ownerRef()) >= $v->tickets
                 && $v->tickets <= Bundles::shareLimit($c) && PromoCap::room($c) >= $v->tickets)
             ->values()->all();

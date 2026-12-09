@@ -3,14 +3,19 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Support\Money;
+use App\Http\Presenters\CompetitionPresenter;
 use App\Models\AdminAction;
 use App\Models\MetaEvent;
 use App\Models\Setting;
 use App\Notifications\TestEmail;
 use App\Services\PricingAssistant;
+use App\Services\Settings;
 use App\Support\Roles;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\ColorPicker;
+use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -22,6 +27,7 @@ use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Artisan;
@@ -57,7 +63,8 @@ class SiteSettings extends Page
         'payment_fee_bp', 'payment_fee_fixed_pence', 'monthly_revenue_target_pence', 'promo_budget_pct', 'vat_pct',
         'google_gtm_id', 'google_ga4_id', 'google_ads_id', 'google_ads_purchase_label', 'weglot_api_key', 'announcement_text', 'announcement_link',
         'credit_card_monthly_cap_pence', 'draw_watch_default', 'winner_announce_default', 'harm_spend_30d_pence', 'harm_top_ups_24h', 'harm_cards_30d',
-        'pricing_assistant_every_hours', 'pricing_target_margin_pct', 'draw_stream_default'];
+        'pricing_assistant_every_hours', 'pricing_target_margin_pct', 'draw_stream_default',
+        'draw_stream_embed_default', 'season_theme', 'season_banner_text', 'season_banner_link', 'season_colour', 'season_image', 'season_ends_at'];
 
     /** On/off switches: shown as toggles, saved as 1/0. The features start off; the Code 1.10 guard starts on. */
     private const FLAGS = ['feature_vault_case', 'feature_referrals', 'code_instant_majority_guard', 'feature_platform_api', 'pricing_assistant_scheduled'];
@@ -133,14 +140,22 @@ class SiteSettings extends Page
                 TextInput::make('referral_clawback_days')->label('Take back on refund within (days)')->integer()->minValue(0)->maxValue(120)->required(),
                 TextInput::make('referral_flag_after')->label('Check by hand from (friends on one IP/device)')->integer()->minValue(2)->maxValue(50)->required(),
             ]),
-        ]);
-    }
-
-    public function content(Schema $schema): Schema
-    {
-        $open = Setting::bool('sales_open');
-
-        return $schema->components([
+            // Everything with a value to save lives in this form; content() only adds the action buttons around it.
+            // SOW 2.1 (9 Dec 2026): a seasonal look switched on and off from here.
+            Section::make('Seasonal Design')->collapsible()
+                ->description('Switch the site to a seasonal look, such as Christmas or Black Friday: a banner under the top bar, its colour on the highlights, and your own picture. Switch back to Off at any time, or set a date for it to end by itself.')
+                ->columns(2)->components([
+                    Select::make('season_theme')->label('Seasonal look')->options(['' => 'Off'] + array_map(fn ($s) => $s['label'], Settings::SEASONS))->live(),
+                    DateTimePicker::make('season_ends_at')->label('Switch off automatically at (optional)')->seconds(false)->timezone('Europe/London'),
+                    TextInput::make('season_banner_text')->label('Banner text')->maxLength(120)
+                        ->placeholder(fn (Get $get) => Settings::SEASONS[$get('season_theme')]['banner'] ?? '')->helperText('Empty uses the wording shown.'),
+                    TextInput::make('season_banner_link')->label('Banner link (optional)')->placeholder('/competitions')->maxLength(200)
+                        ->regex('#^/(?!/)[A-Za-z0-9/_?=&.-]*$#')->helperText('A page on this site, starting with /.'),
+                    ColorPicker::make('season_colour')->label('Colour (optional)')->regex('/^#[0-9A-Fa-f]{6}$/')
+                        ->placeholder(fn (Get $get) => Settings::SEASONS[$get('season_theme')]['colour'] ?? '')->helperText('Empty uses the look’s own colour.'),
+                    FileUpload::make('season_image')->label('Banner picture (optional)')->image()->disk('public')->directory('seasonal')
+                        ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(2048)->imageEditor(),
+                ]),
             Section::make('Announcement Bar')->description('The message at the top of every page (SOW 2.16). The free postal entry link always stays beside it. Featured competitions: tick Featured on a competition, or set the featured slug above.')
                 ->columns(2)->collapsible()->components([
                     TextInput::make('announcement_text')->label('Message')->maxLength(120)->helperText('Empty: “Wins paid straight to your wallet”.'),
@@ -167,6 +182,9 @@ class SiteSettings extends Page
                 TextInput::make('draw_watch_default')->label('How to watch the draw')->maxLength(200),
                 TextInput::make('draw_stream_default')->label('Live stream link (https)')->url()->startsWith(['https://'])->maxLength(300)
                     ->helperText('Where draws are streamed, e.g. your Facebook page\'s live videos. Shown as "Watch Live" on every live draw.'),
+                TextInput::make('draw_stream_embed_default')->label('Live stream player for the website (https)')->url()->startsWith(['https://'])->maxLength(300)
+                    ->rule(fn () => fn ($a, $v, $fail) => $v && ! CompetitionPresenter::embeddable($v) ? $fail('Use the player address from Restream, YouTube (…/embed/…) or Facebook (…/plugins/video.php…).') : null)
+                    ->helperText('SOW 2.4: draws go to Facebook, TikTok and the website at once through Restream. Its embed player address shows the stream on every live draw page.'),
                 TextInput::make('winner_announce_default')->label('How the winner is announced')->maxLength(200),
             ]),
             Section::make('Player Protection (Voluntary Code)')->description('Amendment 11. Credit cards: never for instant wins, top-ups or memberships, and no more than this a month on draws (the Code says £250). Harm indicators raise a flag in Player Protection for a person to review.')
@@ -178,10 +196,6 @@ class SiteSettings extends Page
                     Toggle::make('code_instant_majority_guard')->label('Refuse to publish an instant win that would make instant wins the majority (Code 1.10)')->columnSpanFull(),
                     TextInput::make('harm_cards_30d')->label('Flag this many different cards in 30 days')->integer()->minValue(2)->maxValue(20),
                 ]),
-            Section::make('Sales')->components([
-                Text::make($open ? 'Sales are OPEN: players can buy, top up and enter.' : 'Sales are CLOSED: the site shows “Entries open soon”. Competitions, prizes and the free postal route stay visible.'),
-                Actions::make([$this->salesAction()]),
-            ]),
             Section::make('AI Pricing Assistant')->description(fn () => PricingAssistant::configured()
                 ? 'Claude checks live competitions and suggests price, bonus and bundle changes in Competitions → Pricing Assistant. Nothing changes until you approve it.'
                 : 'Waiting for its API key (ANTHROPIC_API_KEY on the server).')->columns(3)->collapsible()->components([
@@ -193,6 +207,18 @@ class SiteSettings extends Page
             Section::make('API & Webhooks')->description('The read-only API and webhooks for your own tools (SOW section 3.3). An optional extra: switched off until it is added to your agreement.')->collapsible()->components([
                 Toggle::make('feature_platform_api')->label('API and webhooks on')
                     ->helperText('Turns on /api/v1 and webhook sending, and shows API Tokens and Webhooks under Site.'),
+            ]),
+        ]);
+    }
+
+    public function content(Schema $schema): Schema
+    {
+        $open = Setting::bool('sales_open');
+
+        return $schema->components([
+            Section::make('Sales')->components([
+                Text::make($open ? 'Sales are OPEN: players can buy, top up and enter.' : 'Sales are CLOSED: the site shows “Entries open soon”. Competitions, prizes and the free postal route stay visible.'),
+                Actions::make([$this->salesAction()]),
             ]),
             Section::make('Data Export')->description('A full copy of the database goes to your own storage on the 1st of every month (amendment 27). Passwords and sign-in secrets are left out.')->components([
                 Text::make(fn () => ($last = Setting::get('data_export_last')) ? 'Last export: '.$last : 'No export yet.'),

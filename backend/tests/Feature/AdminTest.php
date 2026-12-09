@@ -25,6 +25,7 @@ use App\Models\Setting;
 use App\Models\Withdrawal;
 use App\Notifications\TestEmail;
 use App\Services\CompetitionState;
+use App\Services\Donations;
 use App\Services\PlayCheck;
 use App\Services\Postal;
 use App\Services\Settings;
@@ -96,6 +97,38 @@ class AdminTest extends TestCase
             }
         }
         $this->assertGreaterThan(20, count(array_unique($opened)));
+    }
+
+    /**
+     * SOW 2.2 and 2.16: every change to a competition is in the audit trail (who, what, before and after, when), live
+     * ones included; and the donation milestones typed in pounds are stored in pence.
+     */
+    public function test_every_change_to_a_competition_is_in_the_audit_trail_and_donations_save_from_the_form(): void
+    {
+        $admin = $this->signInAdmin();
+        Storage::fake('public');
+        Storage::disk('public')->put('competitions/audit.webp', 'img');
+        $c = $this->competition('draw', ['title' => 'Audit Me', 'image' => 'competitions/audit.webp', 'price_pence' => 100, 'max_tickets' => 1000, 'max_per_person' => 1000]);
+        $this->assertNotNull($c->refresh()->verity_ref, 'a live (published) competition');
+
+        Livewire::test(EditCompetition::class, ['record' => $c->getKey()])
+            ->fillForm(['title' => 'Audit Me Again', 'show_sold_percent' => false, 'donation_cause' => 'Local Hospice', 'donation_fixed_pence' => '50.00',
+                'donation_per_ticket_pence' => '0.10', 'show_donation' => true,
+                'donation_milestones' => [['tickets' => 500, 'pence' => '200.00']]])
+            ->call('save')->assertHasNoFormErrors();
+
+        $c->refresh();
+        $this->assertSame([false, 'Local Hospice', 5000, 10, [['tickets' => 500, 'pence' => 20000]]],
+            [$c->show_sold_percent, $c->donation_cause, $c->donation_fixed_pence, $c->donation_per_ticket_pence, Donations::milestones($c)]);
+        $log = AdminAction::query()->where('action', 'competition.changed')->where('subject', (string) $c->id)->latest('id')->firstOrFail();
+        $this->assertSame($admin->id, $log->admin_id);
+        $this->assertSame(['Audit Me', 'Audit Me Again'], $log->detail['title']);
+        $this->assertSame([true, false], $log->detail['show_sold_percent']);
+        $this->assertArrayNotHasKey('updated_at', $log->detail);
+
+        $before = AdminAction::query()->where('action', 'competition.changed')->count();
+        Livewire::test(EditCompetition::class, ['record' => $c->getKey()])->call('save')->assertHasNoFormErrors();
+        $this->assertSame($before, AdminAction::query()->where('action', 'competition.changed')->count(), 'saving with nothing changed logs nothing');
     }
 
     public function test_a_competition_made_in_the_admin_has_no_limit_per_person(): void
@@ -338,5 +371,27 @@ class AdminTest extends TestCase
     {
         config(['mail.default' => 'resend', 'services.resend.key' => 're_test_only']);
         $this->assertSame('resend', (string) app('mail.manager')->mailer('resend')->getSymfonyTransport());
+    }
+
+    public function test_every_setting_on_the_settings_page_is_saved(): void
+    {
+        // A field outside the saved form shows but is never saved: every setting must be in it.
+        $this->actingAs($this->admin());
+        $page = Livewire::test(SiteSettings::class);
+        $keys = (new \ReflectionClass(SiteSettings::class));
+        foreach ([...array_keys($keys->getConstant('MONEY')), ...$keys->getConstant('TEXT'), ...$keys->getConstant('FLAGS')] as $k) {
+            if (in_array($k, ['meta_test_event_code'], true) || str_starts_with($k, 'vault_case_') || str_starts_with($k, 'referral_')) {
+                continue; // shown only when their feature is on
+            }
+            $page->assertFormFieldExists($k);
+        }
+
+        Livewire::test(SiteSettings::class)->fillForm([
+            'announcement_text' => 'Christmas draws are live', 'google_gtm_id' => 'GTM-ABC1234', 'weglot_api_key' => 'wg_abcdefghij12345',
+            'vat_pct' => '20', 'draw_stream_default' => 'https://www.facebook.com/brand/live', 'credit_card_monthly_cap_pence' => '200.00',
+            'pricing_target_margin_pct' => '35', 'feature_platform_api' => true,
+        ])->call('save')->assertHasNoFormErrors();
+        $this->assertSame(['Christmas draws are live', 'GTM-ABC1234', 'wg_abcdefghij12345', '20', 'https://www.facebook.com/brand/live', '20000', '35', '1'],
+            array_map(fn ($k) => Setting::get($k), ['announcement_text', 'google_gtm_id', 'weglot_api_key', 'vat_pct', 'draw_stream_default', 'credit_card_monthly_cap_pence', 'pricing_target_margin_pct', 'feature_platform_api']));
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Memberships;
 
 use App\Filament\Resources\Memberships\Pages\ListMemberships;
+use App\Filament\Support\Person;
 use App\Models\Membership;
 use App\Services\Memberships;
 use App\Support\Roles;
@@ -43,7 +44,7 @@ class MembershipResource extends Resource
     public static function table(Table $table): Table
     {
         return $table->defaultSort('id', 'desc')->modifyQueryUsing(fn ($query) => $query->with(['user', 'tier', 'pendingTier'])->where('status', '!=', 'pending'))->columns([
-            TextColumn::make('user.email')->label('Player')->searchable(),
+            Person::column(),
             TextColumn::make('tier.name')->label('Tier'),
             TextColumn::make('status')->badge()->color(fn (string $state) => match ($state) {
                 'active' => 'success', 'past_due' => 'warning', default => 'gray'

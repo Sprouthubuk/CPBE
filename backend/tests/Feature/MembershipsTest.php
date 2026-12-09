@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\RefusedException;
 use App\Filament\Resources\Memberships\Pages\CreateMembershipTier;
 use App\Filament\Resources\Memberships\Pages\ListMemberships;
 use App\Models\LoyaltyProgramme;
@@ -16,6 +17,7 @@ use App\Services\Memberships;
 use App\Services\Orders;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -126,6 +128,56 @@ class MembershipsTest extends TestCase
         }
         $this->assertSame('lapsed', $m->refresh()->status);
         $this->assertNull($this->memberships()->current($u));
+    }
+
+    /**
+     * Bug (overnight review): a renewal charge with no answer from Cashflows (timeout, 5xx) may still have been
+     * taken. It was treated as declined and charged again a few days later. Now it waits for a person, flagged,
+     * and is never charged again on its own; an upgrade with no answer says so rather than "declined".
+     */
+    public function test_a_renewal_with_no_answer_is_never_charged_again_automatically(): void
+    {
+        $t = $this->tier();
+        $u = $this->player();
+        $m = $this->joinByCard($u, $t);
+        FakeGateway::$recurringResult = null;
+        Carbon::setTestNow($m->current_period_end->copy()->addMinute());
+        $this->artisan('platform:memberships');
+        $m->refresh();
+        $order = Order::query()->where('membership_kind', 'renewal')->latest('created_at')->firstOrFail();
+        $this->assertTrue((bool) $order->needs_attention, 'flagged for a person to check Cashflows');
+        $this->assertSame('past_due', $m->status);
+        $this->assertNull($m->next_attempt_at, 'no automatic retry');
+
+        FakeGateway::$recurringResult = 'paid';
+        foreach ([1, Memberships::RETRY_DAYS + 1, 30] as $days) {
+            Carbon::setTestNow(now()->addDays($days));
+            $this->artisan('platform:memberships');
+        }
+        $this->assertSame(1, Order::query()->where('membership_kind', 'renewal')->count(), 'never charged again on its own');
+        $this->assertSame('past_due', $m->refresh()->status);
+    }
+
+    /** Overnight review: two upgrade taps at once could charge the stored card twice; the second is told to wait. */
+    public function test_a_second_upgrade_while_one_is_going_through_is_refused(): void
+    {
+        $silver = $this->tier();
+        $gold = $this->tier(['name' => 'Gold', 'price_pence' => 1999]);
+        $u = $this->player();
+        $this->joinByCard($u, $silver);
+        $lock = Cache::lock('membership-change:'.$u->id, 60);
+        $this->assertTrue($lock->get(), 'stand-in for the first tap, still going through');
+        try {
+            $this->memberships()->upgrade($u, $gold);
+            $this->fail('A second upgrade went ahead');
+        } catch (RefusedException $e) {
+            $this->assertSame('membership_busy', $e->reason);
+        } finally {
+            $lock->release();
+        }
+        $this->assertSame(0, Order::query()->where('membership_kind', 'upgrade')->count());
+        $this->memberships()->upgrade($u, $gold);
+        $this->assertSame(1, Order::query()->where('membership_kind', 'upgrade')->where('status', 'paid')->count());
     }
 
     public function test_a_failed_renewal_can_be_paid_now_on_a_new_card(): void

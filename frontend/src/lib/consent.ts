@@ -182,10 +182,10 @@ export function trackDepositOnce(orderNumber: string, valuePence: number) {
 // Pages without an island send their event through this (see the competition and checkout pages).
 declare global {
   interface Window {
-    ggTrack?: typeof track;
+    cpTrack?: typeof track;
   }
 }
-if (typeof window !== "undefined") window.ggTrack = track;
+if (typeof window !== "undefined") window.cpTrack = track;
 
 /** Tickets put in the basket (standard AddToCart). */
 export function trackAddToCart(slug: string, quantity: number, valuePence: number) {

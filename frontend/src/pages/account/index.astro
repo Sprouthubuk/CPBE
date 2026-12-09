@@ -31,7 +31,7 @@ const menu = [["My Tickets", "/account/tickets", "ticket"], ["Wallet", "/account
     {picks.length > 0 && (
       <div class="stack g8" data-testid="picked-for-you">
         <h2 class="h3">Picked For You</h2>
-        <div class="card" style="overflow:hidden">{picks.map((c) => <a class="li" href={`/competitions/${c.slug}?via=recommendation`}><img src={c.imageSmall} alt="" width="44" height="44" style="width:44px;height:44px;border-radius:12px;object-fit:cover" /><span style="flex:1;min-width:0"><span style="display:block">{c.title}</span><span class="hint">{formatMoney(c.pricePence)} a ticket · {c.soldPercent}% sold</span></span><span class="chev"><Icon name="chev" size={18} /></span></a>)}</div>
+        <div class="card" style="overflow:hidden">{picks.map((c) => <a class="li" href={`/competitions/${c.slug}?via=recommendation`}><img src={c.imageSmall} alt="" width="44" height="44" style="width:44px;height:44px;border-radius:12px;object-fit:cover" /><span style="flex:1;min-width:0"><span style="display:block">{c.title}</span><span class="hint">{formatMoney(c.pricePence)} a ticket{c.soldPercent !== null ? ` · ${c.soldPercent}% sold` : ""}</span></span><span class="chev"><Icon name="chev" size={18} /></span></a>)}</div>
       </div>
     )}
     <div class="card mob cp-reveal" style="overflow:hidden">

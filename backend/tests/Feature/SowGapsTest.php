@@ -232,6 +232,16 @@ class SowGapsTest extends TestCase
         $this->assertSame('entered', PostalEntry::query()->value('status'));
         $this->assertSame([], Storage::disk('local')->allFiles('imports'));
 
+        // Overnight review: the same file uploaded twice by mistake entered every envelope twice. Now it's refused
+        // unless the admin says it really is a second batch.
+        $again = UploadedFile::fake()->createWithContent('envelopes-copy.csv', $file->getContent());
+        Livewire::test(PostalEntries::class)->callAction('import', ['competition_id' => $c->id, 'file' => $again])->assertNotified('Already imported');
+        $this->assertSame(1, PostalEntry::query()->count());
+        $again = UploadedFile::fake()->createWithContent('envelopes-copy.csv', $file->getContent());
+        Livewire::test(PostalEntries::class)->callAction('import', ['competition_id' => $c->id, 'file' => $again, 'again' => true])->assertNotified('1 entered, 0 refused');
+        $this->assertSame(2, PostalEntry::query()->count());
+        $this->assertSame([], Storage::disk('local')->allFiles('imports'));
+
         $draft = $this->competition('instant', ['image' => 'competitions/x.webp', 'max_tickets' => 100, 'max_per_person' => 100], publish: false);
         $prizes = UploadedFile::fake()->createWithContent('prizes.csv', "name,value,type,quantity\n£10 Credit,10,site_credit,5\n");
         Livewire::test(EditCompetition::class, ['record' => $draft->id])->callAction('importPrizes', ['file' => $prizes])->assertNotified('1 prize imported');

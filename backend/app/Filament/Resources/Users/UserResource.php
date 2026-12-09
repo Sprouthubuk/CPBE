@@ -18,6 +18,7 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -27,6 +28,7 @@ use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
@@ -153,19 +155,30 @@ class UserResource extends Resource
                             app(Loyalty::class)->adjust(auth()->user(), $u, LoyaltyProgramme::query()->findOrFail($data['programme']), (int) $data['points'], $data['reason']);
                             Notification::make()->success()->title('Points adjusted')->send();
                         }),
-                    Action::make('role')->label('Admin role')->icon(Heroicon::OutlinedKey)
+                    Action::make('role')->label('Admin access')->icon(Heroicon::OutlinedKey)
                         ->visible(fn (User $u) => $u->id !== auth()->id() && Roles::allows('team'))
                         ->schema([
                             Select::make('role')->label('Role')->options(['none' => 'No admin access (player)'] + Roles::ROLES)
-                                ->default(fn (User $u) => Roles::of($u) ?? 'none')->required(),
+                                ->default(fn (User $u) => Roles::of($u) ?? 'none')->required()->live(),
+                            // SOW 2.16: what this person can see and do, ticked area by area; or the role's usual set.
+                            Toggle::make('custom')->label('Choose exactly what they can see and do')->live()
+                                ->default(fn (User $u) => is_array($u->admin_permissions))
+                                ->visible(fn (Get $get) => ! in_array($get('role'), ['none', 'admin'], true)),
+                            CheckboxList::make('areas')->label('They can open')->options(Roles::AREA_LABELS)->columns(2)
+                                ->default(fn (User $u) => $u->admin_permissions ?? Roles::defaultsFor(Roles::of($u) ?? 'support'))
+                                ->helperText('Figures only: leave out "Players and who they are", Marketing and the areas marked personal by nature. Reports, orders, memberships and the rest then show "Player N", never a name or email, and customer lists can\'t be exported.')
+                                ->visible(fn (Get $get) => $get('custom') && ! in_array($get('role'), ['none', 'admin'], true)),
                             Textarea::make('reason')->required()->maxLength(300),
                         ])
                         ->action(function (User $u, array $data) {
                             $role = $data['role'] === 'none' ? null : $data['role'];
+                            $areas = $role !== null && $role !== 'admin' && ! empty($data['custom'])
+                                ? array_values(array_intersect(array_keys(Roles::AREAS), (array) ($data['areas'] ?? []))) : null;
                             // Anyone with a role can't play (PlayCheck), and keeps "can't play" if the role is taken away.
-                            $u->forceFill(['is_admin' => $role !== null, 'admin_role' => $role, 'is_staff' => $role !== null ? true : $u->is_staff])->save();
-                            AdminAction::record(auth()->user(), 'player.role', (string) $u->id, $data['reason'], ['role' => $role]);
-                            Notification::make()->success()->title('Role saved')->send();
+                            $u->forceFill(['is_admin' => $role !== null, 'admin_role' => $role, 'admin_permissions' => $areas,
+                                'is_staff' => $role !== null ? true : $u->is_staff])->save();
+                            AdminAction::record(auth()->user(), 'player.role', (string) $u->id, $data['reason'], ['role' => $role, 'areas' => $areas]);
+                            Notification::make()->success()->title('Access saved')->send();
                         }),
                     self::reasoned('verify_email', 'Confirm email by hand', fn (User $u) => ! $u->email_verified_at, function (User $u) {
                         $u->markEmailAsVerified();

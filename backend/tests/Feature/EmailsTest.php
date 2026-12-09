@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Competition;
+use App\Models\ContactMessage;
 use App\Models\IdCheck;
 use App\Models\Order;
 use App\Models\OrderLine;
@@ -10,6 +11,8 @@ use App\Models\PrizeClaim;
 use App\Models\Referral;
 use App\Models\Withdrawal;
 use App\Notifications\AdminAlert;
+use App\Notifications\ContactReceived;
+use App\Notifications\ContactReplied;
 use App\Notifications\IdCheckResult;
 use App\Notifications\OrderReceipt;
 use App\Notifications\PostalEntryEntered;
@@ -164,6 +167,20 @@ class EmailsTest extends TestCase
         $this->assertStringContainsString('CP-W-1042', $html);
         [, $html] = $this->render(new WithdrawalUpdate((new Withdrawal)->forceFill(['amount_pence' => 2500, 'status' => 'paid', 'note' => ''])), $u);
         $this->assertStringNotContainsString('Reference', $html, 'no empty reference line');
+    }
+
+    public function test_contact_and_complaint_emails_are_branded_with_the_reference(): void
+    {
+        $m = (new ContactMessage)->forceFill(['reference' => 'C7KQ2XWA', 'kind' => 'complaint', 'name' => 'Sam', 'email' => 's@example.com',
+            'topic' => 'A win or prize', 'order_number' => 'CP-3A9F2B7C', 'response' => "Sorry for the wait.\n\nIt’s on its way.", 'created_at' => now()]);
+        foreach ([new ContactReceived($m), new ContactReplied($m), new ContactReceived((clone $m)->forceFill(['kind' => 'contact', 'order_number' => null]))] as $n) {
+            [$mail, $html] = $this->render($n, new AnonymousNotifiable);
+            $this->assertTitleCase(preg_replace('/\(Ref \w+\)/', '', $mail->subject));
+            $this->assertStringContainsString('C7KQ2XWA', $mail->subject);
+            $this->assertBranded($html);
+            $this->assertStringContainsString('Hello,', $html, 'not signed in: their typed name isn\'t repeated');
+            $this->assertStringNotContainsString('Sam', $html);
+        }
     }
 
     public function test_the_admin_test_email_shows_the_real_design(): void

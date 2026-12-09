@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Referrals;
 
 use App\Filament\Resources\Referrals\Pages\ListReferrals;
+use App\Filament\Support\Person;
 use App\Models\AdminAction;
 use App\Models\Referral;
 use App\Services\Referrals;
@@ -60,8 +61,8 @@ class ReferralResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('created_at')->label('Joined')->dateTime('j M Y, H:i', 'Europe/London'),
-                TextColumn::make('referrer.email')->label('Referrer')->searchable()->description(fn (Referral $r) => $r->referrer?->first_name.' '.$r->referrer?->last_name),
-                TextColumn::make('friend.email')->label('Friend')->searchable()->description(fn (Referral $r) => $r->friend?->first_name.' '.$r->friend?->last_name),
+                Person::column('referrer', 'Referrer', names: true),
+                Person::column('friend', 'Friend', names: true),
                 TextColumn::make('status')->badge()->formatStateUsing(fn (string $state) => self::STATUSES[$state] ?? $state)
                     ->color(fn (string $state) => ['review' => 'warning', 'rewarded' => 'success', 'capped' => 'info', 'blocked' => 'danger', 'rejected' => 'danger'][$state] ?? 'gray'),
                 TextColumn::make('reasons')->label('Why')->state(fn (Referral $r) => implode(', ', $r->reasons ?? []))->wrap()->placeholder('—'),

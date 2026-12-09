@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Competitions\Pages;
 
 use App\Filament\Resources\Competitions\CompetitionResource;
 use App\Models\AdminAction;
+use App\Models\Competition;
 use App\Support\PrizeTable;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
@@ -41,7 +42,39 @@ class EditCompetition extends EditRecord
 
     protected function afterSave(): void
     {
+        $this->logChanges();
         $this->saveBundles($this->record);
+    }
+
+    /**
+     * SOW 2.2 and 2.16: who changed what and when, with each field's value before and after (long text shortened),
+     * live competitions included. Bundles and price rules log their own changes.
+     */
+    private function logChanges(): void
+    {
+        $c = $this->record;
+        $changed = array_diff_key($c->getChanges(), ['updated_at' => true]);
+        if (! $changed) {
+            return;
+        }
+        $before = (new Competition)->setRawAttributes($c->getPrevious());
+        $show = fn ($v) => match (true) {
+            $v instanceof \DateTimeInterface => $v->format('Y-m-d H:i:s'),
+            is_string($v) && mb_strlen($v) > 200 => mb_substr($v, 0, 200).'…',
+            default => $v,
+        };
+        $detail = [];
+        foreach (array_keys($changed) as $field) {
+            [$was, $now] = [$show($before->getAttribute($field)), $show($c->getAttribute($field))];
+            if ($was == $now && (is_numeric($was) || is_numeric($now) || $was === null)) {
+                continue; // written again but the same ("1.0" and 1)
+            }
+            $detail[$field] = [$was, $now];
+        }
+        if (! $detail) {
+            return;
+        }
+        AdminAction::record(auth()->user(), 'competition.changed', (string) $c->id, $c->verity_ref ? 'Changed while published' : null, $detail);
     }
 
     protected function getHeaderActions(): array
