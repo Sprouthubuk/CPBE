@@ -23,6 +23,13 @@ function internalBase(): string {
   return raw.replace(/\/$/, "");
 }
 
+/** How long a page waits for the API before showing the "back soon" page (API_TIMEOUT_MS, default 15 seconds). */
+function apiTimeoutMs(): number {
+  const env = (typeof process !== "undefined" ? process.env : {}) as Record<string, string | undefined>;
+  const ms = Number(env.API_TIMEOUT_MS || 15000);
+  return Number.isFinite(ms) && ms > 0 ? ms : 15000;
+}
+
 function siteOrigin(): string {
   const env = (typeof process !== "undefined" ? process.env : {}) as Record<string, string | undefined>;
   return (env.PUBLIC_SITE_URL || import.meta.env.PUBLIC_SITE_URL || "http://localhost:4321").replace(/\/$/, "");
@@ -40,7 +47,11 @@ export function serverApi(request: Request, setCookies: string[] = []) {
   const cookieHeader = () => [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
   async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     const cookie = cookieHeader();
-    const res = await fetch(`${internalBase()}${path}`, {
+    let res: Response;
+    try {
+      res = await fetch(`${internalBase()}${path}`, {
+      // A backend that never answers must not hold the page forever: give up and show the "back soon" page.
+      signal: init.signal ?? AbortSignal.timeout(apiTimeoutMs()),
       ...init,
       headers: {
         Accept: "application/json",
@@ -53,6 +64,10 @@ export function serverApi(request: Request, setCookies: string[] = []) {
         ...(init.headers ?? {}),
       },
     });
+    } catch {
+      // No answer at all (down, refused, timed out): the same as nginx's 502/504, never a crash.
+      throw new ApiFailure(503, { message: "The site is busy. Please try again in a moment." });
+    }
     // Keep the session alive: pass Laravel's cookies back to the browser.
     if (typeof res.headers.getSetCookie === "function") {
       for (const sc of res.headers.getSetCookie()) {
@@ -63,8 +78,14 @@ export function serverApi(request: Request, setCookies: string[] = []) {
       }
     }
     const text = await res.text();
-    const body = text ? JSON.parse(text) : null;
-    if (!res.ok) throw new ApiFailure(res.status, body);
+    let body: unknown = null;
+    try {
+      body = text ? JSON.parse(text) : null;
+    } catch {
+      // Not JSON: nginx's own error page (a 502 while PHP restarts, say). A broken answer, never a crash.
+      throw new ApiFailure(res.ok ? 502 : res.status, { message: "The site is busy. Please try again in a moment." });
+    }
+    if (!res.ok) throw new ApiFailure(res.status, body as ApiError);
     return body as T;
   }
   // The XSRF token that goes with the session in the jar (the newest one Laravel handed out).

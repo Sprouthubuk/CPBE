@@ -551,6 +551,15 @@ export const server = http.createServer(async (req, res) => {
     // Like Laravel: a state-changing call needs the XSRF token it handed out.
     if (!cookies["XSRF-TOKEN"] || req.headers["x-xsrf-token"] !== cookies["XSRF-TOKEN"]) return fail(res, 419, "CSRF token mismatch.");
   }
+  // Tests: MOCK_BROKEN makes these paths answer like a broken backend behind nginx (an HTML 502 page, or no answer).
+  for (const broken of (process.env.MOCK_BROKEN ?? "").split(",").filter(Boolean)) {
+    const [p, how] = broken.split("=");
+    if (url.pathname.startsWith(p)) {
+      if (how === "hang") return; // never answers
+      res.writeHead(502, { "Content-Type": "text/html" });
+      return res.end("<html><body><h1>502 Bad Gateway</h1></body></html>");
+    }
+  }
   for (const r of routes) {
     if (r.method !== req.method) continue;
     const m = url.pathname.match(r.re);

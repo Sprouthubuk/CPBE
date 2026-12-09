@@ -1,0 +1,33 @@
+---
+// Shown when a page couldn't be built, usually because the API didn't answer (a deploy restarting PHP, say). Kept
+// on its own (no header, footer or anything that asks the API again), so it always renders. Nothing internal shows.
+import "../styles.css";
+import { ApiFailure } from "../lib/api";
+import { BRAND } from "../lib/seo";
+
+interface Props { error: unknown }
+const { error } = Astro.props;
+// Reached through the middleware's rewrite (no error passed) only when the API was busy or down.
+const busy = error === undefined || (error instanceof ApiFailure && (error.status >= 500 || error.status === 429));
+Astro.response.status = busy ? 503 : 500;
+Astro.response.headers.set("Cache-Control", "no-store");
+if (busy) Astro.response.headers.set("Retry-After", "30");
+---
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{`Back In A Moment | ${BRAND}`}</title>
+  <link rel="icon" href="/favicon.png" type="image/png">
+</head>
+<body>
+  <main class="sec"><div class="narrow stack g16" style="text-align:center;align-items:center;min-height:70vh;justify-content:center">
+    <h1 class="h2">Back In A Moment</h1>
+    <p class="p">{busy ? "We’re busy for a few seconds. Nothing you’ve paid for is affected." : "Something went wrong showing this page. Nothing you’ve paid for is affected."} Please try again.</p>
+    <a class="btn btn-y btn-lg" href={Astro.url.pathname + Astro.url.search}>Try Again</a>
+    <p class="p" style="font-size:14px"><a class="tap" href="/free-entry">Free postal entry</a> · <a class="tap" href="/contact">Contact us</a> · 18+ UK only</p>
+  </div></main>
+</body>
+</html>

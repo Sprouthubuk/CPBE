@@ -83,7 +83,17 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return context.redirect(`/login?next=${back}`, 302);
   }
 
-  const res = await next();
+  let res: Response;
+  try {
+    res = await next();
+  } catch (e) {
+    // The API didn't answer properly while building the page: the "back soon" page with 503, so browsers, search
+    // engines and uptime checks know it's temporary (src/pages/500.astro).
+    if (!(e instanceof ApiFailure) || (e.status < 500 && e.status !== 429)) throw e;
+    const page = await context.rewrite("/500");
+    res = new Response(page.body, { status: 503, headers: page.headers });
+    res.headers.set("Retry-After", "30");
+  }
   // Keep the visitor's session alive: pass on cookies Laravel set while rendering.
   // One line per cookie: each API call during the page view refreshes them, and only the newest counts.
   for (const c of latestSetCookies(setCookies)) res.headers.append("Set-Cookie", c);
