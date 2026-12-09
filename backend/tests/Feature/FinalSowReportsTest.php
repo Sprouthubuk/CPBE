@@ -8,10 +8,13 @@ use App\Filament\Resources\ReportsAdmin\Pages\ListCostEntries;
 use App\Models\AdminAction;
 use App\Models\Competition;
 use App\Models\CostEntry;
+use App\Models\MembershipTier;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\Orders;
 use App\Services\ProfitPlanner;
 use App\Services\Reports;
+use App\Services\Wallet;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Facades\Filament;
 use Illuminate\Support\Str;
@@ -196,6 +199,25 @@ class FinalSowReportsTest extends TestCase
             file_put_contents($dir.'/trend-one.html', '<body style="font-family:sans-serif;--primary-500:#16a34a;max-width:900px">'.$html);
         }
         $this->assertStringContainsString('Planned profit · Trend B: £500', $comp);
+    }
+
+    /** Overnight review: a refunded membership payment stayed in membership revenue; it now comes off as a refund. */
+    public function test_a_refunded_membership_payment_comes_off_the_revenue(): void
+    {
+        $tier = MembershipTier::query()->create(['name' => 'Silver', 'price_pence' => 999, 'active' => true]);
+        $u = $this->player();
+        $this->topUp($u, 999);
+        $this->actingAs($u)->postJson('/api/me/membership', ['tierId' => $tier->id, 'payWith' => 'wallet'])->assertCreated();
+        $this->app['auth']->forgetGuards();
+        $order = Order::query()->where('order_type', 'membership')->firstOrFail();
+        $r = app(Reports::class);
+        $before = $r->company(...array_slice($r->range('month'), 0, 2));
+        $this->assertSame(999, $before['membershipRevenue']);
+        app(Orders::class)->recordRefund($order, $this->admin(), 'Joined by mistake');
+        $after = $r->company(...array_slice($r->range('month'), 0, 2));
+        $this->assertSame($before['netRevenue'] - 999, $after['netRevenue']);
+        $this->assertSame($before['refunds'] + 999, $after['refunds']);
+        $this->assertSame(999, app(Wallet::class)->balances($u)['deposit'], 'the wallet payment went back');
     }
 
     public function test_every_report_page_says_when_it_was_last_updated(): void

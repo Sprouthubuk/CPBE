@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Page;
 use Tests\TestCase;
 
 /**
@@ -21,7 +22,7 @@ class DeployScriptTest extends TestCase
         $this->assertStringNotContainsString('platform:legal-pages --force', $script);
 
         $this->artisan('platform:legal-pages')->assertSuccessful();
-        $page = \App\Models\Page::query()->where('slug', 'complaints')->firstOrFail();
+        $page = Page::query()->where('slug', 'complaints')->firstOrFail();
         $page->forceFill(['html' => '<p>Our own wording.</p>'])->save();
         $this->artisan('platform:legal-pages')->assertSuccessful();
         $this->assertSame('<p>Our own wording.</p>', $page->refresh()->html);

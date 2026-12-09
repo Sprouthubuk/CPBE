@@ -83,8 +83,10 @@ class Reports
         $bonusUsed = (int) $o()->sum('paid_bonus_pence');
         $discounts = (int) $o()->sum('discount_pence');
         // A refund gives back the card and wallet cash; a lost chargeback only the card (the wallet part isn't returned).
-        $refunds = (int) $o()->where('status', 'refunded')
-            ->selectRaw("COALESCE(SUM(card_pence + CASE WHEN refund_kind = 'chargeback' THEN 0 ELSE paid_deposit_pence + paid_winnings_pence END), 0) s")->value('s');
+        $refundSum = "COALESCE(SUM(card_pence + CASE WHEN refund_kind = 'chargeback' THEN 0 ELSE paid_deposit_pence + paid_winnings_pence END), 0) s";
+        // Ticket and membership payments refunded (memberships count in revenue, so their refunds come off it too).
+        $refunds = (int) $o()->where('status', 'refunded')->selectRaw($refundSum)->value('s')
+            + (int) $this->paid($from, $to, 'membership')->where('status', 'refunded')->selectRaw($refundSum)->value('s');
         $membershipRevenue = (int) $this->paid($from, $to, 'membership')->selectRaw('COALESCE(SUM(card_pence + paid_deposit_pence + paid_winnings_pence), 0) s')->value('s');
         $cardPence = (int) Order::query()->whereIn('status', ['paid', 'refunded'])->whereBetween('paid_at', [$from, $to])->sum('card_pence');
         $cardPayments = Order::query()->whereIn('status', ['paid', 'refunded'])->whereBetween('paid_at', [$from, $to])->where('card_pence', '>', 0)->count();
