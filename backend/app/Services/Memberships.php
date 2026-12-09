@@ -122,7 +122,11 @@ class Memberships
         }
         if ($m->gateway_parent_ref) {
             $order = $this->orders->membershipPayment($user, $m, $tier, $pence, 'upgrade', 'stored');
-            if (! $this->orders->chargeRenewal($m, $order)) {
+            $paid = $this->orders->chargeRenewal($m, $order);
+            if ($paid === null) {
+                throw new RefusedException('We couldn’t confirm the payment for the upgrade. We’ll check it and email you; nothing more will be taken.', 'membership_payment_unconfirmed', 503);
+            }
+            if (! $paid) {
                 throw new RefusedException('Your card was declined for the upgrade. Nothing has changed.', 'membership_payment_failed');
             }
 
@@ -281,8 +285,15 @@ class Memberships
             }
             if ($m->gateway_parent_ref) {
                 $order = $this->orders->membershipPayment($user, $m, $tier, $tier->price_pence, 'renewal', 'stored');
-                if ($this->orders->chargeRenewal($m, $order)) {
+                $paid = $this->orders->chargeRenewal($m, $order);
+                if ($paid) {
                     return true;
+                }
+                if ($paid === null) {
+                    // No answer: it may have been taken. Perks wait and nothing retries until a person has checked.
+                    $m->forceFill(['status' => 'past_due', 'next_attempt_at' => null])->save();
+
+                    return false;
                 }
             }
         } catch (RefusedException $e) {

@@ -188,10 +188,20 @@ final class Orders
         return $order->refresh();
     }
 
-    /** A renewal charged against the membership's first card payment. True when it was paid. */
-    public function chargeRenewal(Membership $m, Order $order): bool
+    /**
+     * A renewal charged against the membership's first card payment. True when it was paid, false when it wasn't,
+     * null when Cashflows gave no answer (a timeout or an error at their end): then it may have been taken, so the
+     * order is flagged for a person to check and nothing charges it again on its own.
+     */
+    public function chargeRenewal(Membership $m, Order $order): ?bool
     {
         $answer = $m->gateway_parent_ref ? $this->gateway->chargeRecurring($m->gateway_parent_ref, $order, Memberships::PERIOD_DAYS) : null;
+        if ($answer === null && $m->gateway_parent_ref) {
+            $this->fulfilment->flag($order, 'Card charge sent to Cashflows with no answer back. Check Cashflows for this order number: if it was taken, '
+                .'give the membership its month by hand; if not, the player can pay from their account. It is not charged again automatically.');
+
+            return null;
+        }
         if ($answer && $answer->status === 'paid' && $answer->jobReference
             && ($why = $answer->matches($answer->jobReference, $order->number, $order->card_pence)) === null) {
             DB::transaction(function () use ($order, $answer) {

@@ -128,6 +128,34 @@ class MembershipsTest extends TestCase
         $this->assertNull($this->memberships()->current($u));
     }
 
+    /**
+     * Bug (overnight review): a renewal charge with no answer from Cashflows (timeout, 5xx) may still have been
+     * taken. It was treated as declined and charged again a few days later. Now it waits for a person, flagged,
+     * and is never charged again on its own; an upgrade with no answer says so rather than "declined".
+     */
+    public function test_a_renewal_with_no_answer_is_never_charged_again_automatically(): void
+    {
+        $t = $this->tier();
+        $u = $this->player();
+        $m = $this->joinByCard($u, $t);
+        FakeGateway::$recurringResult = null;
+        Carbon::setTestNow($m->current_period_end->copy()->addMinute());
+        $this->artisan('platform:memberships');
+        $m->refresh();
+        $order = Order::query()->where('membership_kind', 'renewal')->latest('created_at')->firstOrFail();
+        $this->assertTrue((bool) $order->needs_attention, 'flagged for a person to check Cashflows');
+        $this->assertSame('past_due', $m->status);
+        $this->assertNull($m->next_attempt_at, 'no automatic retry');
+
+        FakeGateway::$recurringResult = 'paid';
+        foreach ([1, Memberships::RETRY_DAYS + 1, 30] as $days) {
+            Carbon::setTestNow(now()->addDays($days));
+            $this->artisan('platform:memberships');
+        }
+        $this->assertSame(1, Order::query()->where('membership_kind', 'renewal')->count(), 'never charged again on its own');
+        $this->assertSame('past_due', $m->refresh()->status);
+    }
+
     public function test_a_failed_renewal_can_be_paid_now_on_a_new_card(): void
     {
         $t = $this->tier();
