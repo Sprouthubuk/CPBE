@@ -121,7 +121,7 @@ final class Referrals
         $realMoney = $order->card_pence + $order->paid_deposit_pence + $order->paid_winnings_pence;
         $min = Settings::bounded('referral_min_purchase_pence', 0, 100000);
         if ($earlier || $realMoney < $min) {
-            // Only the friend's first order counts (owner's default, see docs/overnight-log.md).
+            // Only the friend's first order counts (the default; a referral scheme can set its own qualifying action).
             $ref->forceFill(['status' => 'missed', 'reasons' => [$earlier ? 'first order already made' : 'first order under the minimum']])->save();
 
             return;
