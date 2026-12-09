@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Filament\Pages\BusinessReports;
 use App\Filament\Pages\ProfitPlanner as PlannerPage;
+use App\Filament\Resources\ReportsAdmin\Pages\ListCostEntries;
 use App\Models\AdminAction;
 use App\Models\Competition;
 use App\Models\CostEntry;
@@ -127,5 +128,23 @@ class FinalSowReportsTest extends TestCase
         foreach (['/admin/reconciliation', '/admin/bundle-report', '/admin/player-protection', '/admin/business', '/admin/pricing-assistant'] as $p) {
             $this->get($p)->assertOk()->assertSee(['Last updated', 'updated'][(int) ($p === '/admin/business')]);
         }
+    }
+
+    public function test_changing_or_removing_a_cost_by_hand_is_logged(): void
+    {
+        $this->actingAs($admin = $this->admin());
+        $cost = CostEntry::query()->create(['date' => now()->toDateString(), 'category' => 'prizes', 'basis' => 'actual', 'amount_pence' => 5000]);
+        $cost->update(['amount_pence' => 4000]);
+        Livewire::test(ListCostEntries::class)->callTableAction('delete', $cost);
+
+        $logged = AdminAction::query()->where('admin_id', $admin->id)->where('subject', (string) $cost->id)->orderBy('id')->pluck('action')->all();
+        $this->assertSame(['cost.added', 'cost.changed', 'cost.removed'], $logged);
+        $changed = AdminAction::query()->where('action', 'cost.changed')->first();
+        $this->assertSame(['amount_pence' => [5000, 4000]], $changed->detail['changes']);
+
+        // Spend brought in automatically (no one signed in) isn't an admin action.
+        auth()->logout();
+        CostEntry::query()->create(['date' => now()->toDateString(), 'category' => 'marketing', 'amount_pence' => 100, 'channel' => 'meta']);
+        $this->assertSame(3, AdminAction::query()->where('action', 'like', 'cost.%')->count());
     }
 }
