@@ -179,3 +179,15 @@ describe("display options (SOW 2.2)", () => {
     expect(text((await b.page("/competitions/pro-dartboard-bundle")).html)).toMatch(/Max [\d,]+ entries/);
   });
 });
+
+describe("donations (SOW 2.20)", () => {
+  it("a competition that donates shows the cause, the amount, the target and the next milestone; others show nothing", async () => {
+    const b = new Browser(site.origin);
+    const t = text((await b.page("/competitions/pro-dartboard-bundle")).html);
+    expect(t).toContain("Supporting The Children’s Hospital");
+    expect(t).toMatch(/£412\.50 donated of a £1,000 target/);
+    expect(t).toContain("£0.10 for every ticket sold");
+    expect(t).toContain("£250 more when 500 tickets are sold");
+    expect((await b.page("/competitions/tungsten-darts-set")).html).not.toContain('data-testid="donation"');
+  });
+});

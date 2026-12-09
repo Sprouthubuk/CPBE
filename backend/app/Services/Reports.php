@@ -120,6 +120,12 @@ class Reports
         if ($vatPct > 0) {
             $costs['VAT ('.$vatPct.'%)'] = $vat;
         }
+        // SOW 2.20: donations for competitions that closed in the period, shown only once any competition donates.
+        $donations = (int) Competition::query()->whereNotNull('donation_cause')->whereBetween('closes_at', [$from, $to->lt(now()) ? $to : now()])->get()
+            ->sum(fn (Competition $c) => Donations::amountFor($c, $this->state->sold($c)));
+        if ($donations > 0) {
+            $costs['Donations'] = $donations;
+        }
         foreach (CostEntry::CATEGORIES as $k => $label) {
             $costs[$label.' (entered)'] = (int) $manual->where('category', $k)->sum('amount_pence');
         }
@@ -300,8 +306,11 @@ class Reports
             'revenue' => $revenue, 'perHour' => round($perHour, 1), 'sellOutAt' => $sellOutAt,
             'forecastSold' => $forecastSold, 'forecastPct' => $c->max_tickets ? round($forecastSold * 100 / $c->max_tickets, 1) : 0,
             'forecastRevenue' => $forecastRevenue, 'prizeCost' => $prizeCost, 'paidOut' => $paidOut,
-            'breakEvenTickets' => $breakEven, 'profitSoFar' => $revenue - ($c->isInstant() ? $paidOut : 0),
-            'forecastProfit' => $forecastRevenue - $prizeCost,
+            'breakEvenTickets' => $breakEven,
+            // SOW 2.20: the donation is a cost like the prize (zero where the competition doesn't donate).
+            'donation' => $donation = Donations::amountFor($c, $sold), 'forecastDonation' => $forecastDonation = Donations::amountFor($c, $forecastSold),
+            'profitSoFar' => $revenue - ($c->isInstant() ? $paidOut : 0) - $donation,
+            'forecastProfit' => $forecastRevenue - $prizeCost - $forecastDonation,
             'atRisk' => $breakEven !== null && $forecastSold < $breakEven && $hoursLeft > 0,
             // Amendment 3: what's left, what each entry really brought in, and profit at each sell-through.
             'left' => $left,
@@ -312,10 +321,10 @@ class Reports
                 $rev = (int) round($perTicket * $tickets);
                 $fees = self::cardFee($rev, (int) ceil($rev / 1000));
 
-                return [$pct => $rev - $prizeCost - $fees];
+                return [$pct => $rev - $prizeCost - $fees - Donations::amountFor($c, $tickets)];
             })->all(),
             // SOW 2.14 (during): against the saved plan, and what it takes to reach the target margin.
-            'plan' => self::againstPlan($c, $sold, $forecastSold, $forecastRevenue - $prizeCost),
+            'plan' => self::againstPlan($c, $sold, $forecastSold, $forecastRevenue - $prizeCost - $forecastDonation),
             'target' => self::toTarget($c, $sold, $revenue, $forecastSold, $prizeCost),
         ];
     }

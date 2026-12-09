@@ -8,6 +8,7 @@ use App\Models\MembershipTier;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\Bundles;
+use App\Services\Donations;
 use App\Services\CompetitionState;
 use App\Services\Fulfilment;
 use App\Services\PriceRules;
@@ -108,6 +109,8 @@ final class CompetitionPresenter
             // drawn, the winners straight away with the draw record.
             'streamUrl' => $c->hasDraw() ? self::safeUrl($c->stream_url ?: (string) Setting::get('draw_stream_default')) : null,
             'drawResult' => $this->drawResult($c, $v),
+            // SOW 2.20: the donation, with only the parts the Client shows (null when off).
+            'donation' => app(Donations::class)->forPlayers($c),
             'hasSkillQuestion' => $c->hasSkillQuestion(),
             // Amendment 4: the signed-in member's discounted ticket price, or null.
             'memberPricePence' => $this->memberPrice($c, $user),

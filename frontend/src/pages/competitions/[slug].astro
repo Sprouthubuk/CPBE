@@ -5,6 +5,7 @@ import CompCard from "../../components/CompCard.astro";
 import Countdown from "../../components/Countdown.astro";
 import Backdrop from "../../components/Backdrop.astro";
 import PostalBox from "../../components/PostalBox.astro";
+import DonationPanel from "../../components/DonationPanel.astro";
 import Icon from "../../components/Icon.astro";
 import TicketPicker from "../../islands/TicketPicker";
 import type { CompetitionDetail, CompetitionSummary, WinningNumbersPage } from "../../lib/types";
@@ -81,6 +82,7 @@ const category = isDraw ? (c.tags.includes("cash") ? "Cash" : c.tags.includes("t
             : <><span data-sold-text={c.slug}><strong>{c.status === "sold_out" ? "Sold out" : c.soldPercent !== null ? `${c.soldPercent}% sold` : ""}</strong>{c.status !== "sold_out" && c.soldPercent !== null && c.soldPercent >= 90 && " · Almost gone!"}</span><span>{isDraw ? "Winner picked at random" : "Results fixed when you buy"}</span></>}
         </div>
       </div>
+      {c.donation && <DonationPanel d={c.donation} />}
       <TicketPicker client:load competitionId={c.id} slug={c.slug} type={c.type} pricePence={c.pricePence} basePricePence={c.basePricePence} offer={c.offer} presets={presets} popularPreset={c.popularPreset ?? null} minTickets={c.minTickets ?? 1} bundles={c.bundles ?? []} soldPercent={c.soldPercent} soldOut={c.status === "sold_out"} open={open} opensAt={opensLater} salesOpen={site.salesOpen} signedIn={!!me} playBlock={me?.playBlock ?? null} />
       {c.membersOnly && <p class="members-note" data-testid="members-only">Members only: tickets are for {c.membersOnly.join(" and ")} members. <a href="/account/membership">See memberships</a>. Anyone can enter free by post.</p>}
       {c.memberPricePence != null && <p class="members-note" data-testid="member-price">Your member price: <b>{formatPence(c.memberPricePence)}</b> a ticket, taken off at checkout.</p>}

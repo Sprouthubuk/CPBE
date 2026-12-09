@@ -89,6 +89,11 @@ export interface CompetitionDetail extends CompetitionSummary {
   howToWatch?: string | null;
   /** SOW 2.4: https link to the live stream of the draw (a link only, never embedded), or null. */
   streamUrl?: string | null;
+  /**
+   * SOW 2.20: the donation, with only the parts the Client shows (a hidden part is null). Null when the competition
+   * doesn't donate or the Client hides it.
+   */
+  donation?: Donation | null;
   /** SOW 2.4: the end prize winners, shown as soon as the draw is made, with the draw record. Null before. */
   drawResult?: DrawResult | null;
   /** Amendment 4: the signed-in member's discounted ticket price, or null. */
@@ -500,4 +505,17 @@ export interface ApiError {
   message: string;
   errors?: Record<string, string[]>;
   code?: string;
+}
+
+/** SOW 2.20: what a competition donates. Worked out by the server (App\Services\Donations). */
+export interface Donation {
+  cause: string;
+  /** Donated so far: the fixed amount, plus each ticket sold, plus each milestone reached. */
+  amountPence: Pence;
+  targetPence: Pence | null;
+  /** Of the target, rounded down, at most 100. */
+  percent: number | null;
+  perTicketPence: Pence | null;
+  milestones: { tickets: number; pence: Pence }[] | null;
+  nextMilestone: { tickets: number; pence: Pence } | null;
 }

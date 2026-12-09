@@ -60,6 +60,14 @@ or the Settings default; shown as a link, never embedded) and `drawResult` is nu
 `{ drawnAt, verifyUrl, recordUrl, winners: [{ name, prizeName, ticketNumber }] }`, where `recordUrl` is Verity's draw
 record (JSON) for anyone to download and check. Refusal for a non-member: "This competition is for members only. You can still enter free by post."
 
+SOW 2.20: `CompetitionDetail.donation` is null unless the competition donates and the Client shows it; otherwise
+`{ cause, amountPence, targetPence, percent, perTicketPence, milestones, nextMilestone }`, where each part the Client
+hides is null. The amount is the fixed amount, plus `perTicketPence` for every ticket sold, plus every milestone
+(`{ tickets, pence }`) reached; `percent` is of the target, rounded down and at most 100.
+SOW 2.2: `CompetitionSummary.soldPercent`, `maxTickets` and `ticketsLeft` are null when the Client hides them:
+`soldPercent` when the percentage sold is hidden, `maxTickets` when the ticket limit is hidden, and `ticketsLeft`
+when either is.
+
 ## Automatic pricing and offers (amendment 5)
 
 Rules on a competition (`competition_price_rules`, Admin → Competition → Automatic Pricing & Offers) change, while

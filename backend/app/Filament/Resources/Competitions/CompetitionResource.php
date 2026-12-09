@@ -182,6 +182,26 @@ class CompetitionResource extends Resource
                         ->live(onBlur: true)
                         ->helperText('Referral voucher tickets and Vault Case bonus tickets together never pass this. Free postal entries don’t count. Players never see the number.'),
                 ]),
+            // SOW 2.20: optional, and each part is shown or hidden on its own. Worked out only by App\Services\Donations.
+            Section::make('Donations')->collapsible()->collapsed()->columns(2)
+                ->description('Where you choose to donate: a fixed amount, an amount per ticket sold, and amounts unlocked at sales milestones. You make the donation yourself; the site shows it and the reports record it.')
+                ->components([
+                    TextInput::make('donation_cause')->label('Who it goes to')->maxLength(120)->placeholder('e.g. Great Ormond Street Hospital Charity')->columnSpanFull(),
+                    Money::input('donation_fixed_pence', 'Fixed amount')->dehydrateStateUsing(fn ($state) => $state === null || $state === '' ? 0 : Money::toPence((string) $state)),
+                    Money::input('donation_per_ticket_pence', 'Per ticket sold')->dehydrateStateUsing(fn ($state) => $state === null || $state === '' ? 0 : Money::toPence((string) $state)),
+                    Repeater::make('donation_milestones')->label('Sales milestones (optional)')->defaultItems(0)->columns(2)->columnSpanFull()
+                        ->helperText('For example: when 5,000 tickets are sold, £500 more is donated.')
+                        ->schema([
+                            TextInput::make('tickets')->label('When this many tickets are sold')->numeric()->integer()->minValue(1)->required(),
+                            Money::input('pence', 'Donate this much more')->required(),
+                        ]),
+                    Money::input('donation_target_pence', 'Target (optional)'),
+                    Toggle::make('show_donation')->label('Show the donation on the competition page')->default(false),
+                    Toggle::make('show_donation_target')->label('Show the target')->default(true),
+                    Toggle::make('show_donation_progress')->label('Show the percentage of the target reached')->default(true),
+                    Toggle::make('show_donation_milestones')->label('Show the sales milestones')->default(true)
+                        ->helperText('Milestones and a per-ticket amount let players work out tickets sold, even if you hide the percentage sold.'),
+                ]),
             Section::make('Prizes')->columns(2)->components([
                 TextInput::make('end_prize_name')->label(fn (Get $get) => $get('type') === 'instant' ? 'End prize (optional draw at the close)' : 'Prize')
                     ->required(fn (Get $get) => $get('type') === 'draw')->maxLength(120)->disabled($locked),

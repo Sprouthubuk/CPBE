@@ -67,6 +67,7 @@ function detail(c, user) {
     hasSkillQuestion: Boolean(SKILL[c.slug]),
     streamUrl: c.type === "draw" ? "https://www.facebook.com/example/live" : null,
     drawResult: c.drawResult ?? null,
+    donation: c.slug === "pro-dartboard-bundle" ? { cause: "The Children’s Hospital", amountPence: 41250, targetPence: 100000, percent: 41, perTicketPence: 10, milestones: [{ tickets: 500, pence: 25000 }], nextMilestone: { tickets: 500, pence: 25000 } } : null,
     heldByMe: held,
     bundles: c.bundles ?? [],
     cashAlternativePence: c.cashAlternativePence ?? null,
