@@ -46,6 +46,9 @@ Read before every task. If a request conflicts with this, stop and ask.
   Verity (`EndPrizeRules`, also every minute via `platform:end-prize-rules`). `end_prize_type` site_credit
   pays winnings once (reference `verity-winner:{id}`); physical opens a claim for a person.
 - A paid order that couldn't get all its tickets is flagged for a person, never auto-refunded.
+- Refunds and lost chargebacks go only through `Orders::recordRefund` (status, `refunded_at`, `refund_kind`, wallet part,
+  Verity::withdrawEntries for open draws, top-up take-back, `admin_actions`). A recurring charge with no answer from
+  Cashflows is never charged again automatically (flagged; the membership waits in past_due with no retry date).
 - Bundles ("Buy X Get Y Free", live draws only): priced and sized only by `App\Services\Bundles` /
   `Pricing` from the bundle id; free tickets go to Verity in the same entry as the paid ones (no flag).
   A bundle bigger than what's left or than `max_bundle_share_pct` is never offered or sold. The featured

@@ -68,6 +68,9 @@ To log envelopes, open **Competitions → Postal Entries**.
   email, the date and time, its envelope id, the separator and any unusual date format). Then choose it under "File
   layout" when importing. A repeated envelope id is never entered twice.
 
+The exact same file can't be imported twice by mistake: the second time nothing is entered and you're told when it
+was first imported. If it really is a new batch, tick "it really is a new batch" and import it again.
+
 Every envelope is recorded as entered or refused, with the reason.
 
 ## Players and wallets
@@ -100,6 +103,21 @@ wallet is taken back separately from Players → Remove from wallet.
 
 On **Orders → Log a dispute**, record the reference, amount, reason and respond-by date. **Evidence pack** opens a
 printable page with everything about the order. Save it as a PDF from the browser.
+
+## Refunds
+
+On **Orders → Record a refund** (finance area), give the reason. Pay the card part back in Cashflows yourself: this
+records it. What it does:
+
+- The order shows as refunded to the player, and its referral and loyalty rewards are reversed.
+- Anything paid from the wallet goes back to the balances it came from.
+- Its tickets come out of any draw still open. If a draw has closed, or an instant win was already played, the
+  tickets stay and the order is flagged so you can decide.
+- A refunded top-up takes its money back out of the wallet. Anything already spent is flagged with the amount.
+- A membership payment: the membership carries on until you end it under Memberships.
+
+A chargeback marked Lost or Accepted does the same, except the wallet part isn't given back (only the card was).
+Reports count refunds on the day they're recorded.
 
 ## Reports
 
