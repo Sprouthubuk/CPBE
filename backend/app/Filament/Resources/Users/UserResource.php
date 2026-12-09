@@ -166,7 +166,7 @@ class UserResource extends Resource
                                 ->visible(fn (Get $get) => ! in_array($get('role'), ['none', 'admin'], true)),
                             CheckboxList::make('areas')->label('They can open')->options(Roles::AREA_LABELS)->columns(2)
                                 ->default(fn (User $u) => $u->admin_permissions ?? Roles::defaultsFor(Roles::of($u) ?? 'support'))
-                                ->helperText('For figures only, tick "Reports and figures" without "Players and their personal details": reports then show no names or emails.')
+                                ->helperText('Figures only: leave out "Players and who they are", Marketing and the areas marked personal by nature. Reports, orders, memberships and the rest then show "Player N", never a name or email, and customer lists can\'t be exported.')
                                 ->visible(fn (Get $get) => $get('custom') && ! in_array($get('role'), ['none', 'admin'], true)),
                             Textarea::make('reason')->required()->maxLength(300),
                         ])

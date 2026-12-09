@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Models\Competition;
 use App\Services\Conversion;
 use App\Services\Reports;
 use App\Support\Roles;
@@ -39,6 +40,21 @@ class BusinessReports extends Page
 
     public string $trend = 'day';
 
+    /** SOW 2.14 (during): the sales trend for one competition, or every sale when null. */
+    public ?string $trendFor = null;
+
+    public function updatedTrendFor(): void
+    {
+        $this->trendFor = $this->trendFor && Competition::query()->whereKey($this->trendFor)->exists() ? $this->trendFor : null;
+    }
+
+    /** Competitions to show the trend for: those on sale or closed in the last 90 days, newest first. */
+    public function trendChoices(): array
+    {
+        return Competition::query()->whereNotNull('verity_ref')->where('closes_at', '>=', now()->subDays(90))
+            ->orderByDesc('closes_at')->limit(100)->pluck('title', 'id')->all();
+    }
+
     public function data(): array
     {
         $r = app(Reports::class);
@@ -52,7 +68,7 @@ class BusinessReports extends Page
             'marketing' => ['marketing' => $r->marketing($from, $to)],
             'operations' => ['operations' => $r->operations($from, $to)],
             'detail' => ['tools' => app(Conversion::class)->toolReport($from, $to), 'instant' => $r->instantWins($from, $to), 'promotions' => $r->promotions($from, $to), 'programmes' => $r->programmes($from, $to), 'finance' => $r->finance($from, $to)],
-            default => ['company' => $r->company($from, $to), 'previous' => $r->company($pf, $pt), 'headline' => $r->headline(), 'trend' => $r->trend($this->trend),
+            default => ['company' => $r->company($from, $to), 'previous' => $r->company($pf, $pt), 'headline' => $r->headline(), 'trend' => $r->trend($this->trend, $this->trendFor ? Competition::query()->find($this->trendFor) : null),
                 'atRisk' => $r->competitions()->where('atRisk', true)->values(), 'urgent' => $r->urgent(), 'performers' => $r->performers($from, $to)],
         };
     }

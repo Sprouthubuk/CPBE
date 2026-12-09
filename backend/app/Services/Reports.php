@@ -297,7 +297,8 @@ class Reports
             : (int) ($c->prize_cost_pence ?? $c->end_prize_value_pence ?? 0);
         $paidOut = $c->isInstant() && $c->verity_ref ? (int) Winner::query()->whereHas('competition', fn ($q) => $q->where('ref', $c->verity_ref))
             ->where('type', 'instant')->where('status', 'active')->sum('prize_value_pence') : 0;
-        $breakEven = $c->price_pence > 0 ? (int) ceil($prizeCost / $c->price_pence) : null;
+        // Break-even counts the donation as a cost too (SOW 2.20): the fixed part, each ticket and each milestone.
+        $breakEven = $c->price_pence > 0 ? Donations::ticketsToCover($c, $prizeCost, (float) $c->price_pence) : null;
         $forecastRevenue = $sold > 0 ? (int) round($revenue / max(1, $sold) * $forecastSold) : $forecastSold * $c->price_pence;
 
         return [
@@ -354,9 +355,11 @@ class Reports
     {
         $t = Setting::int('pricing_target_margin_pct');
         $keep = 1 - $t / 100 - max(0, Setting::int('payment_fee_bp')) / 10000;
-        $needRevenue = $keep > 0 ? (int) ceil($prizeCost / $keep) : null;
+        // The donation (SOW 2.20) is a cost like the prize: at the forecast for the revenue and price needed, and at
+        // each number of tickets for how many are needed.
+        $needRevenue = $keep > 0 ? (int) ceil(($prizeCost + Donations::amountFor($c, $forecastSold)) / $keep) : null;
         $perTicket = $sold > 0 ? $revenue / $sold : (float) $c->price_pence;
-        $tickets = $needRevenue !== null && $perTicket > 0 ? (int) ceil($needRevenue / $perTicket) : null;
+        $tickets = $keep > 0 && $perTicket > 0 ? Donations::ticketsToCover($c, $prizeCost, $perTicket * $keep) : null;
         $restSold = max(0, $forecastSold - $sold);
         $price = $needRevenue !== null && $restSold > 0 ? (int) ceil(max(0, $needRevenue - $revenue) / $restSold) : null;
 
@@ -381,11 +384,12 @@ class Reports
                     : (int) ($c->prize_cost_pence ?? $c->end_prize_value_pence ?? 0);
                 $fees = self::cardFee($revenue, $orders);
                 $marketing = (int) CostEntry::query()->where('competition_id', $c->id)->sum('amount_pence');
-                $profit = $revenue - $prizes - $fees - $marketing;
+                $donation = Donations::amountFor($c, $sold); // SOW 2.20: a cost of the competition
+                $profit = $revenue - $prizes - $fees - $marketing - $donation;
 
                 return ['id' => $c->id, 'title' => $c->title, 'type' => $c->type, 'closedAt' => $c->closes_at, 'sold' => $sold, 'max' => (int) $c->max_tickets,
                     'soldPct' => $c->max_tickets ? round($sold * 100 / $c->max_tickets, 1) : 0, 'revenue' => $revenue, 'prizes' => $prizes, 'fees' => $fees,
-                    'otherCosts' => $marketing, 'grossProfit' => $revenue - $prizes, 'profit' => $profit,
+                    'otherCosts' => $marketing, 'donation' => $donation, 'grossProfit' => $revenue - $prizes, 'profit' => $profit,
                     'marginPct' => $revenue > 0 ? round($profit * 100 / $revenue, 1) : null,
                     'plannedProfit' => is_array($c->plan) ? (int) ($c->plan['expectedProfit'] ?? 0) : null];
             })->values();
@@ -668,7 +672,7 @@ class Reports
     }
 
     /** Sales trend: hourly (last 48 hours), daily (last 30 days) or weekly (last 12 weeks). @return array<string,int> */
-    public function trend(string $by): array
+    public function trend(string $by, ?Competition $c = null): array
     {
         [$n, $step, $fmt] = match ($by) {
             'hour' => [48, 'hour', 'D H:00'], 'week' => [12, 'week', 'j M'], default => [30, 'day', 'j M'],
@@ -678,25 +682,30 @@ class Reports
         for ($i = 0; $i < $n; $i++) {
             $buckets[$start->copy()->add($step, $i)->format($fmt)] = 0;
         }
-        Order::query()->where('order_type', 'tickets')->where('status', 'paid')->where('paid_at', '>=', $start->copy()->utc())->get(['paid_at', 'total_pence'])
-            ->each(function ($o) use (&$buckets, $step, $fmt) {
-                $k = $o->paid_at->copy()->timezone('Europe/London')->startOf($step)->format($fmt);
-                if (isset($buckets[$k])) {
-                    $buckets[$k] += (int) $o->total_pence;
-                }
-            });
+        // SOW 2.14 (during): for one competition, what its lines brought in; otherwise every paid ticket order.
+        $rows = $c
+            ? OrderLine::query()->join('orders', 'orders.id', '=', 'order_lines.order_id')->where('order_lines.competition_id', $c->id)
+                ->where('orders.status', 'paid')->where('orders.paid_at', '>=', $start->copy()->utc())->get(['orders.paid_at as paid_at', 'order_lines.line_pence as total_pence'])
+            : Order::query()->where('order_type', 'tickets')->where('status', 'paid')->where('paid_at', '>=', $start->copy()->utc())->get(['paid_at', 'total_pence']);
+        $rows->each(function ($o) use (&$buckets, $step, $fmt) {
+            $k = Carbon::parse($o->paid_at)->timezone('Europe/London')->startOf($step)->format($fmt);
+            if (isset($buckets[$k])) {
+                $buckets[$k] += (int) $o->total_pence;
+            }
+        });
 
         return $buckets;
     }
 
     /** Order-level rows for exports. */
-    public function orderRows(Carbon $from, Carbon $to): array
+    public function orderRows(Carbon $from, Carbon $to, bool $people = true): array
     {
-        $rows = [['Order', 'Type', 'Status', 'Paid (UK)', 'Player email', 'Total £', 'Card £', 'Wallet cash £', 'Bonus £', 'Winnings £', 'Discount £', 'Promo code', 'Channel', 'Tickets']];
+        $rows = [['Order', 'Type', 'Status', 'Paid (UK)', $people ? 'Player email' : 'Player', 'Total £', 'Card £', 'Wallet cash £', 'Bonus £', 'Winnings £', 'Discount £', 'Promo code', 'Channel', 'Tickets']];
         Order::query()->with('user:id,email', 'lines')->whereIn('status', ['paid', 'refunded'])->whereBetween('paid_at', [$from, $to])->orderBy('paid_at')
-            ->chunk(500, function ($orders) use (&$rows) {
+            ->chunk(500, function ($orders) use (&$rows, $people) {
                 foreach ($orders as $o) {
-                    $rows[] = [$o->number, $o->order_type, $o->status, $o->paid_at?->timezone('Europe/London')->format('Y-m-d H:i'), $o->user?->email,
+                    $rows[] = [$o->number, $o->order_type, $o->status, $o->paid_at?->timezone('Europe/London')->format('Y-m-d H:i'),
+                        $people ? $o->user?->email : ($o->user_id ? 'Player '.$o->user_id : null), // SOW 2.16: figures only names no one
                         $o->total_pence / 100, $o->card_pence / 100, $o->paid_deposit_pence / 100, $o->paid_bonus_pence / 100, $o->paid_winnings_pence / 100,
                         $o->discount_pence / 100, $o->promo_code, $o->channel, (int) $o->lines->sum('quantity')];
                 }

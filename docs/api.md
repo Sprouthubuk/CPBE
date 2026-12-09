@@ -38,7 +38,7 @@ against it; the Laravel feature tests must cover the same behaviour.
 | GET | `/api/entry-lists/{slug}?q=&page=` | `{ competition, data: EntryRow[], hasMore }` (no total); open from the first sale; names masked ("L*** P."); `prizeName` on an instant-win ticket that won |
 | GET | `/api/competitions/{slug}/winning-numbers?show=all\|won\|left&q=&prize=&page=` | `WinningNumbersPage` (`prize` = one prize's name). A paid win isn't named (here, in `/api/winners/instant` or as an entry list's `prizeName`) until its player has played the reveal, or for an hour: every instant prize's winning ticket number, public from publish, biggest prize first, 100 a page; `404` for draws |
 | GET | `/api/pages/{slug}` | `{ title, updatedAt, version, html, headings }` (terms, privacy, rules, cookies, free-entry) |
-| POST | `/api/contact` | `{ name, email, kind?: "contact" \| "complaint", topic, orderNumber?, message }` → `201 { reference }` (SOW 2.21: also emailed to them with the reference; their message is never repeated back); rate limited |
+| POST | `/api/contact` | `{ name, email, kind?: "contact" \| "complaint", topic, orderNumber?, message }` → `201 { reference }` (SOW 2.21: also emailed to them with the reference; nothing they typed is repeated back except a form topic and a real order number, which is stored in capitals); rate limited per visitor (5 an hour) and per email address (5 a day) → `429` |
 
 `CompetitionDetail.prizes` lists the prize *tiers* and how many of each are won. Which ticket number
 wins each prize is public from publish (owner's decision, 18 Nov 2026) through `/winning-numbers`.

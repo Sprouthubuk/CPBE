@@ -6,7 +6,7 @@ interface Props { url: string; title: string; drawAt: string | null; when: strin
 const { url, title, when } = Astro.props;
 const host = new URL(url).hostname.replace(/^www\./, "").replace(/^player\./, "");
 ---
-<div class="panel live-stream" data-testid="live-stream" data-src={url}>
+<div class="panel live-stream" id="watch-live" data-testid="live-stream" data-src={url}>
   <div class="panel-hd"><span>Watch The Draw Live Here</span>{when && <b>{when}</b>}</div>
   <div class="ls-frame">
     <button type="button" class="btn btn-y btn-lg ls-play" data-ls-play>Play The Live Stream</button>

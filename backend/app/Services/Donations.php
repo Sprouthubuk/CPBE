@@ -40,6 +40,34 @@ class Donations
         return (int) $c->donation_fixed_pence + (int) $c->donation_per_ticket_pence * max(0, $sold) + $reached;
     }
 
+    /**
+     * The fewest tickets for which what they bring in covers the other costs and the donation at that many tickets:
+     * n × $perTicket ≥ $otherCosts + amountFor(n). Null if no number does (the donation per ticket is as much as a
+     * ticket brings in). Worked out per milestone band, so it's exact and quick.
+     */
+    public static function ticketsToCover(Competition $c, int $otherCosts, float $perTicket): ?int
+    {
+        $on = self::isSetUp($c);
+        $fixed = $on ? (int) $c->donation_fixed_pence : 0;
+        $net = $perTicket - ($on ? (int) $c->donation_per_ticket_pence : 0);
+        if ($net <= 0) {
+            return null;
+        }
+        $bands = $on ? self::milestones($c) : [];
+        $reached = 0;
+        $from = 0;
+        foreach ([...$bands, null] as $next) {
+            $n = max($from, (int) ceil(($otherCosts + $fixed + $reached) / $net - 1e-9));
+            if ($next === null || $n < $next['tickets']) {
+                return $n;
+            }
+            $from = $next['tickets'];
+            $reached += $next['pence'];
+        }
+
+        return null;
+    }
+
     public function amountNow(Competition $c): int
     {
         return self::amountFor($c, $this->state->sold($c));

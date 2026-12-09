@@ -61,10 +61,12 @@ Read before every task. If a request conflicts with this, stop and ask.
   SOW 2.2 (9 Dec): each competition can hide the % sold (`show_sold_percent`) or the limit (`show_ticket_limit`);
   hidden figures are sent as null (and `ticketsLeft` with either), never just hidden in the page.
 - Donations (SOW 2.20): worked out only by `App\Services\Donations` (fixed + per ticket sold + milestones reached), shown
-  only as the admin chooses, and always a cost in the reports' profit and forecasts. No money moves for them.
+  only as the admin chooses, and always a cost: profit and forecasts, break-even and target (`Donations::ticketsToCover`),
+  scenarios, the finished review and the Profit Planner. No money moves for them.
 - Contact and complaints (SOW 2.21): every message has a reference; status, notes and responses change only through
-  `App\Services\Support`, logged in `admin_actions`; notes are never shown to players, and the confirmation email never
-  repeats the message.
+  `App\Services\Support`, logged in `admin_actions`; notes are never shown to players. The confirmation goes to whatever
+  address was typed, so it repeats nothing a stranger typed (no message, typed name or free-text topic; the name only
+  from the player's own account) and one address gets at most 5 a day.
 - Vault Case (live draws only) and Refer a Friend are each behind a setting (`feature_vault_case`,
   `feature_referrals`, Admin → Settings), off by default; never switch them on in a migration or seeder.
   A box is packed and priced only by `VaultCasePacker` at the competition page prices, never over budget;
@@ -133,8 +135,10 @@ Read before every task. If a request conflicts with this, stop and ask.
   `data-wg-notranslate translate="no"` so they're never sent to it. Their addresses are the only extra ones in the CSP.
   The draw stream player (SOW 2.4) is click-to-play: nothing from Restream, YouTube or Facebook loads until the visitor
   presses play, and only those players (`CompetitionPresenter::STREAM_PLAYERS`) are allowed, in `frame-src` only.
-- Staff access (SOW 2.16): `Roles::can` honours `users.admin_permissions` per person; without the players area the
-  reports show "Player N", never names or emails. Staff logins and logouts go to `staff_logins` (append-only).
+- Staff access (SOW 2.16): `Roles::can` honours `users.admin_permissions` per person; without the players area every
+  admin list, widget and export shows "Player N", never a name or email (`App\Filament\Support\Person::column` for any new
+  player column; the orders export masks, segments need players or marketing). Staff logins and logouts go to
+  `staff_logins` (append-only). Every competition edit is logged field by field (`competition.changed`).
 - Report graphs: `<x-report-chart>` (server-drawn SVG, `image` for the PDF); always keep the figures in a table beside it.
 - Meta tracking: the banner's choice is copied to a `cp_consent` cookie; only with it does the server keep and send
   events to the Conversions API (`App\Tracking\MetaEvents`, `platform:meta-events` every minute, token in `META_CAPI_TOKEN`

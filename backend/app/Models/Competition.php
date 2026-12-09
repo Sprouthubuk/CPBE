@@ -40,6 +40,7 @@ class Competition extends Model
             'skill_options' => 'array',
             'tags' => 'array',
             'featured' => 'boolean',
+            'vault_case_weight' => 'decimal:1', // a decimal column: "1.0" and 1 are the same weight
             'show_sold_percent' => 'boolean',
             'show_ticket_limit' => 'boolean',
             'donation_milestones' => 'array',

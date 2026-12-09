@@ -20,10 +20,12 @@ class ContactReplied extends Notification
     {
         $m = $this->message;
         $mail = (new MailMessage)->subject('Our Reply To Your '.($m->kind === 'complaint' ? 'Complaint' : 'Message').' (Ref '.$m->reference.')')
-            ->greeting('Hi '.$m->name.',');
-        // Each paragraph on its own line. The template escapes every line, so it shows as text, never as HTML.
-        foreach (preg_split('/\R{2,}/', trim((string) $m->response)) as $para) {
-            $mail->line(trim($para));
+            ->greeting(($name = $m->greetingName()) ? 'Hi '.$name.',' : 'Hello,');
+        // Each line as written, on its own. The template escapes every line, so it shows as text, never as HTML.
+        foreach (preg_split('/\R/', trim((string) $m->response)) as $line) {
+            if (trim($line) !== '') {
+                $mail->line(trim($line));
+            }
         }
 
         return $mail->line('If you need anything else about this, get in touch quoting reference '.$m->reference.'.')

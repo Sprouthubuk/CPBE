@@ -169,6 +169,35 @@ class FinalSowReportsTest extends TestCase
         }
     }
 
+    /** SOW 2.14 (during): hourly, daily and weekly sales for one competition, as a graph, and live progress against its plan. */
+    public function test_the_sales_trend_can_be_shown_for_one_competition_with_its_plan_on_the_graphs(): void
+    {
+        $a = $this->competition('draw', ['title' => 'Trend A', 'price_pence' => 100, 'max_tickets' => 1000, 'max_per_person' => 1000]);
+        $b = $this->competition('draw', ['title' => 'Trend B', 'price_pence' => 200, 'max_tickets' => 1000, 'max_per_person' => 1000]);
+        $this->sale($this->player(), $a, 3);
+        $this->sale($this->player(), $b, 5);
+        $r = app(Reports::class);
+        $this->assertSame(300 + 1000, array_sum($r->trend('day')));
+        foreach (['hour', 'day', 'week'] as $by) {
+            $this->assertSame(300, array_sum($r->trend($by, $a)), $by);
+            $this->assertSame(1000, array_sum($r->trend($by, $b)), $by);
+        }
+
+        $b->forceFill(['plan' => ['expectedSold' => 800, 'expectedProfit' => 50000]])->save();
+        $this->adminIn('manager');
+        $html = Livewire::test(BusinessReports::class)->set('trendFor', (string) $a->id)->html();
+        $this->assertStringContainsString('Sales · ', $html);
+        $this->assertStringContainsString('Trend A', $html);
+        Livewire::test(BusinessReports::class)->set('trendFor', '999999')->assertSet('trendFor', null);
+        $comp = Livewire::test(BusinessReports::class)->set('tab', 'competitions')->html();
+        $this->assertStringContainsString('Plan by now · Trend B', $comp);
+        if ($dir = getenv('CHART_PREVIEWS')) {
+            file_put_contents($dir.'/plan.html', '<body style="font-family:sans-serif;--primary-500:#16a34a;max-width:900px">'.$comp);
+            file_put_contents($dir.'/trend-one.html', '<body style="font-family:sans-serif;--primary-500:#16a34a;max-width:900px">'.$html);
+        }
+        $this->assertStringContainsString('Planned profit · Trend B: £500', $comp);
+    }
+
     public function test_every_report_page_says_when_it_was_last_updated(): void
     {
         $this->adminIn('admin');

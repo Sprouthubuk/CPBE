@@ -44,7 +44,7 @@ export default function ContactForm({ name, email }: { name: string; email: stri
         </div>
       </fieldset>
       <div className="field"><label htmlFor="tp">What’s it about?</label><select className="inp" id="tp" value={f.topic} onChange={(e) => setF({ ...f, topic: e.target.value })}>{["A competition", "My wallet or a payment", "A win or prize", "My account", "Something else"].map((t) => <option key={t}>{t}</option>)}</select></div>
-      <div className="field"><label htmlFor="on">Order number (if it’s about an order)</label><input className="inp" id="on" value={f.orderNumber} maxLength={40} onChange={(e) => setF({ ...f, orderNumber: e.target.value })} placeholder="e.g. CP-1234" />{errors.orderNumber && <span className="err">{errors.orderNumber}</span>}</div>
+      <div className="field"><label htmlFor="on">Order number (if it’s about an order)</label><input className="inp" id="on" value={f.orderNumber} maxLength={40} onChange={(e) => setF({ ...f, orderNumber: e.target.value })} placeholder="e.g. CP-3A9F2B7C" />{errors.orderNumber && <span className="err">{errors.orderNumber}</span>}</div>
       <div className="field"><label htmlFor="ms">{f.kind === "complaint" ? "What happened?" : "Message"}</label><textarea className="inp" id="ms" value={f.message} maxLength={3000} onChange={(e) => setF({ ...f, message: e.target.value })} required />{errors.message && <span className="err">{errors.message}</span>}</div>
       <input type="text" name="website" tabIndex={-1} autoComplete="off" value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} className="sr-only" aria-hidden="true" />
       {error && <div className="notice notice-p" role="alert"><span>{error}</span></div>}

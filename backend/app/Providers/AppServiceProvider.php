@@ -92,7 +92,9 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('password', fn (Request $r) => [Limit::perHour(5)->by('pw|'.strtolower(trim((string) $r->input('email')))), Limit::perHour(30)->by('pw|'.$r->ip())]);
         // Mobile networks put many phones behind one address, so this is generous; logins and resets are limited per email.
         RateLimiter::for('signup', fn (Request $r) => Limit::perHour(50)->by($r->ip()));
-        RateLimiter::for('contact', fn (Request $r) => Limit::perHour(5)->by($r->ip()));
+        // Contact form: per sender, and per address it emails (a confirmation goes to whatever address is typed).
+        RateLimiter::for('contact', fn (Request $r) => [Limit::perHour(5)->by($r->ip()),
+            Limit::perDay(5)->by('contact-to|'.strtolower(trim((string) $r->input('email'))))]);
         // Astro's server-side calls forward the visitor's IP (X-Forwarded-For from nginx; 127.0.0.1 is a trusted proxy).
         RateLimiter::for('api', fn (Request $r) => Limit::perMinute((int) config('app.api_rate_per_minute', 300))->by($r->user()?->id ?: $r->ip()));
         RateLimiter::for('money', fn (Request $r) => Limit::perMinute(20)->by($r->user()?->id ?: $r->ip()));

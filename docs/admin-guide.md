@@ -113,6 +113,8 @@ printable page with everything about the order. Save it as a PDF from the browse
     look back at any competition. The overview shows the best and worst three.
 - **Graphs:** every dashboard tab and the Profit Planner show graphs beside the figures (hover a bar or point for its
   exact figure); the printable page and the PDF report include them too.
+- **Sales trend for one competition:** on the Overview's Sales Trend, pick a competition to see its own hourly, daily
+  or weekly sales. Competitions with a saved plan also show "Plan by now" and "Planned profit" on the Competitions graphs.
 - **Profit Planner:** model a competition before launch: break-even, profit at every sell-through, the price for a
   20%, 30% or your own target margin, and the tickets or price for a target profit. Set the expected sell-through,
   then **Save as plan** to the competition so the dashboard can track it. Load a live competition to try a different
@@ -148,9 +150,13 @@ file first. Add images and wording to each draft, then publish it.
 - **Watch on this page:** paste the embed link from Restream, YouTube or Facebook (or set a default in Settings) and
   the competition page shows the stream in a player that only starts when the visitor presses play. With a
   multistream service such as Restream, one broadcast goes to Facebook, TikTok and the website at once.
+- **Every change is logged:** saving a competition records who changed which fields, from what to what, and when
+  (Audit Log), live competitions included.
 - **Donations:** name the cause and set any of a fixed amount, an amount per ticket sold, milestones (an extra amount
   at a number of tickets sold) and a target. Choose what players see: the donation, the target, the progress bar and
-  the milestones. Donations count as a cost in the reports' profit and forecasts.
+  the milestones. Donations count as a cost everywhere in the reports: profit so far and forecast, break-even, tickets
+  for the target margin, each sell-through, the finished review and the Profit Planner (loading a competition brings
+  its donation with it).
 - **Pricing Assistant** (Competitions): Claude checks live competitions (every hour by default) and suggests one change
   to the price, bonus tickets or bundles, with the reason and the expected effect on profit. You can also ask about any
   competition. **Approve** puts it live as a pricing rule at the top of the competition's rules (you choose the offer
@@ -167,7 +173,11 @@ response, which is emailed to the player and kept with the date and who sent it.
 
 On a player marked as staff, **Admin access** sets the role and, with "Choose exactly what they can see", each area
 of the admin on its own. Leave out Players and money to show the reports as figures only, without names or emails.
-**Staff Logins** (Team) lists every admin and staff login and logout with the time and address.
+For figures only, leave out "Players and who they are", Marketing and the areas marked "personal by nature":
+reports, orders, disputes, memberships, loyalty and referrals then show "Player N" instead of names or emails, the
+orders export has no emails, and customer segments can't be exported.
+**Staff Logins** (Team) lists every admin and staff login and logout with the time and address. A session that simply times out has no logout line;
+the next login shows when they came back.
 
 ## Seasonal design
 

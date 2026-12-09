@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Loyalty;
 
 use App\Filament\Resources\Loyalty\Pages\ListLoyaltyRedemptions;
+use App\Filament\Support\Person;
 use App\Models\LoyaltyRedemption;
 use App\Services\Loyalty;
 use App\Support\Roles;
@@ -50,7 +51,7 @@ class LoyaltyRedemptionResource extends Resource
     {
         return $table->defaultSort('id', 'desc')->modifyQueryUsing(fn ($query) => $query->with(['user', 'reward']))->columns([
             TextColumn::make('created_at')->label('Claimed')->dateTime('j M Y, H:i', 'Europe/London'),
-            TextColumn::make('user.email')->label('Player')->searchable(),
+            Person::column(),
             TextColumn::make('reward.name')->label('Reward'),
             TextColumn::make('points')->numeric(),
             TextColumn::make('status')->badge()->color(fn (string $state) => match ($state) {

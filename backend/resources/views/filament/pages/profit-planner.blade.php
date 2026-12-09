@@ -8,6 +8,7 @@
         ['promoSharePct', 'Promotional tickets (%)'], ['discountPct', 'Average discount (%)'], ['marketing', 'Marketing (£)'], ['vatPct', 'VAT on revenue (%)'],
         ['feePct', 'Payment fee (%)'], ['feeFixed', 'Fee per order (£)'], ['avgOrder', 'Average order (£)'],
         ['guaranteedPrizes', 'Guaranteed minimum prizes (£)'], ['cashAltValue', 'Cash alternative (£)'], ['cashAltSharePct', 'Winners taking the cash (%)'],
+        ['donationFixed', 'Donation, fixed (£)'], ['donationPerTicket', 'Donation per ticket (£)'],
         ['expectedSellPct', 'Expected sell-through (%)'], ['targetMarginPct', 'Target margin (%)'], ['targetProfit', 'Target profit (£, optional)']];
 @endphp
 <x-filament-panels::page>
@@ -28,6 +29,10 @@
                 @foreach ($fields as [$key, $label])
                     <label style="display:block;margin-bottom:6px;font-size:13px"><span style="opacity:.7">{{ $label }}</span><input inputmode="decimal" style="{{ $in }}" wire:model.live.debounce.400ms="options.{{ $i }}.{{ $key }}"></label>
                 @endforeach
+                @if (! empty($o['donationMilestones']))
+                    <div style="font-size:12px;opacity:.7" data-testid="planner-milestones">Donation milestones from the competition:
+                        @foreach ($o['donationMilestones'] as $ms){{ $m((int) $ms['pence']) }} at {{ number_format((int) $ms['tickets']) }} tickets{{ $loop->last ? '.' : ', ' }}@endforeach</div>
+                @endif
             </x-filament::section>
         @endforeach
     </div>
@@ -55,8 +60,8 @@
     </x-filament::section>
     @foreach ($res as $r)
         <x-filament::section :heading="$r['name'].' · every sell-through level'" collapsible collapsed>
-            <table style="width:100%;font-size:13px;border-collapse:collapse"><tr>@foreach (['Sold', 'Tickets', 'Paid tickets', 'Revenue', 'VAT', 'Fees', 'All costs', 'Profit', 'Margin'] as $h)<th style="{{ $th }}">{{ $h }}</th>@endforeach</tr>
-            @foreach ($r['levels'] as $l)<tr><td style="{{ $td }}">{{ $l['pct'] }}%</td><td style="{{ $td }}">{{ number_format($l['sold']) }}</td><td style="{{ $td }}">{{ number_format($l['paid']) }}</td><td style="{{ $td }}">{{ $m($l['revenue']) }}</td><td style="{{ $td }}">{{ $m($l['vat']) }}</td><td style="{{ $td }}">{{ $m($l['fees']) }}</td><td style="{{ $td }}">{{ $m($l['costs']) }}</td><td style="{{ $td }}">{{ $m($l['profit']) }}</td><td style="{{ $td }}">{{ $l['margin'] !== null ? $l['margin'].'%' : '—' }}</td></tr>@endforeach
+            <table style="width:100%;font-size:13px;border-collapse:collapse"><tr>@foreach (['Sold', 'Tickets', 'Paid tickets', 'Revenue', 'VAT', 'Fees', 'Donation', 'All costs', 'Profit', 'Margin'] as $h)<th style="{{ $th }}">{{ $h }}</th>@endforeach</tr>
+            @foreach ($r['levels'] as $l)<tr><td style="{{ $td }}">{{ $l['pct'] }}%</td><td style="{{ $td }}">{{ number_format($l['sold']) }}</td><td style="{{ $td }}">{{ number_format($l['paid']) }}</td><td style="{{ $td }}">{{ $m($l['revenue']) }}</td><td style="{{ $td }}">{{ $m($l['vat']) }}</td><td style="{{ $td }}">{{ $m($l['fees']) }}</td><td style="{{ $td }}">{{ $m($l['donation']) }}</td><td style="{{ $td }}">{{ $m($l['costs']) }}</td><td style="{{ $td }}">{{ $m($l['profit']) }}</td><td style="{{ $td }}">{{ $l['margin'] !== null ? $l['margin'].'%' : '—' }}</td></tr>@endforeach
             </table>
         </x-filament::section>
     @endforeach

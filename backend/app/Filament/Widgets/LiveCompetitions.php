@@ -6,6 +6,7 @@ use App\Filament\Resources\Competitions\CompetitionResource;
 use App\Filament\Support\Money;
 use App\Models\Competition;
 use App\Services\CompetitionState;
+use App\Support\Roles;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -19,6 +20,12 @@ class LiveCompetitions extends TableWidget
     protected int|string|array $columnSpan = 'full';
 
     protected static ?string $heading = 'On Sale Now';
+
+    /** Sales figures: for those who can see competitions or reports (SOW 2.16). */
+    public static function canView(): bool
+    {
+        return Roles::allows('competitions') || Roles::allows('reports');
+    }
 
     public function table(Table $table): Table
     {

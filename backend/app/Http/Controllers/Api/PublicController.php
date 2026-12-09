@@ -278,6 +278,14 @@ class PublicController extends Controller
         ]);
     }
 
+    /** An order number as typed, in capitals when it is one of ours ("cp-3a9f…" → "CP-3A9F…"). */
+    private static function orderNumber(?string $typed): ?string
+    {
+        $t = trim((string) $typed);
+
+        return $t === '' ? null : (preg_match(ContactMessage::ORDER_NUMBER, strtoupper($t)) ? strtoupper($t) : $t);
+    }
+
     /** SOW 2.21: a contact or complaint. Logged with a reference number, confirmed by email, handled in the admin. */
     public function contact(Request $r): JsonResponse
     {
@@ -295,7 +303,7 @@ class PublicController extends Controller
         ]);
         $msg = ContactMessage::query()->create([
             'name' => $d['name'], 'email' => $d['email'], 'kind' => $d['kind'] ?? 'contact', 'topic' => $d['topic'],
-            'order_number' => ($d['orderNumber'] ?? null) ? trim($d['orderNumber']) : null, 'message' => $d['message'],
+            'order_number' => self::orderNumber($d['orderNumber'] ?? null), 'message' => $d['message'],
             'user_id' => $r->user()?->id, 'ip' => $r->ip(),
         ]);
         app(Support::class)->received($msg);

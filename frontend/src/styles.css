@@ -864,7 +864,6 @@ a{color:var(--green)}a:hover{color:var(--green-hover)}
 a.season-bar:hover span{text-decoration:underline}
 .season-christmas{background-image:radial-gradient(circle at 10% 30%,rgba(255,255,255,.35) 0 2px,transparent 3px),radial-gradient(circle at 60% 70%,rgba(255,255,255,.3) 0 1.5px,transparent 2.5px),radial-gradient(circle at 85% 20%,rgba(255,255,255,.35) 0 2px,transparent 3px);background-size:90px 44px}
 .season-black_friday{background-image:repeating-linear-gradient(135deg,rgba(0,0,0,.12) 0 10px,transparent 10px 20px)}
-body[data-season] .hero .vc-badge,body[data-season] .vc-badge.urgent{background:var(--season);color:#fff}
-body[data-season="black_friday"] .hero .vc-badge,body[data-season="black_friday"] .vc-badge.urgent{color:#07090A}
+body[data-season] .hero .vc-badge,body[data-season] .vc-badge.urgent{background:var(--season);color:var(--season-ink,#fff)}
 body[data-season] .eyebrow .live-dot{background:var(--season)}
 @media (prefers-reduced-motion:no-preference){.season-bar span{animation:kf-up .6s var(--ease) both}}

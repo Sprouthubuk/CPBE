@@ -4,6 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Filament\Resources\Orders\OrderResource;
 use App\Filament\Support\Money;
+use App\Filament\Support\Person;
 use App\Models\Order;
 use App\Support\Roles;
 use Filament\Tables\Columns\TextColumn;
@@ -32,7 +33,7 @@ class LatestOrders extends TableWidget
             ->recordUrl(fn (Order $o) => OrderResource::getUrl('index', ['tableSearch' => $o->number]))
             ->columns([
                 TextColumn::make('number')->weight('bold')->fontFamily('mono'),
-                TextColumn::make('user.email')->label('Player')->limit(28),
+                Person::column()->limit(28),
                 TextColumn::make('order_type')->label('Type')->badge()->formatStateUsing(fn ($s) => $s === 'deposit' ? 'Top up' : 'Tickets')
                     ->color(fn ($s) => $s === 'deposit' ? 'info' : 'primary'),
                 TextColumn::make('status')->badge()->color(fn (string $state) => ['paid' => 'success', 'pending_payment' => 'warning', 'created' => 'warning', 'refunded' => 'info'][$state] ?? 'gray'),
