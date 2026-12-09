@@ -125,7 +125,7 @@ describe("site-wide rules", () => {
     expect(html).toContain('data-testid="more-information"');
     expect(t).toMatch(/Instant prizes left to win/);
     expect(t).toMatch(/\d Left/);
-    expect(t).toMatch(/One ticket\. One throw\./);
+    expect(t).toMatch(/One ticket\. One go\./);
     expect(html).toContain('data-postal'); // the No purchase necessary box beside the buy panel
     expect(t).toMatch(/of 1,500 found/);
     expect(html).toContain("/competitions/treble-twenty-cash-claw/winning-numbers?prize=Single+One");

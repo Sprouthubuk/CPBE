@@ -3,7 +3,7 @@
 import Layout from "../layouts/Layout.astro";
 import CompCard from "../components/CompCard.astro";
 import Countdown from "../components/Countdown.astro";
-import Dartboard from "../components/Dartboard.astro";
+import Backdrop from "../components/Backdrop.astro";
 import Icon from "../components/Icon.astro";
 import VaultCaseBuilder from "../islands/VaultCaseBuilder";
 import type { CompetitionSummary, CompetitionDetail, InstantWinnerRow, DrawWinnerRow } from "../lib/types";
@@ -67,7 +67,7 @@ const community = [
       </div>
       <a class="hero-art cp-tilt cp-in" style="animation-delay:.3s" href={`/competitions/${featured.slug}`}>
         <span class="sr-only">{featured.title}</span>
-        <Dartboard class="vc-board" spin />
+        <Backdrop class="vc-board" spin />
         <img src={featured.image} srcset={featured.imageSrcset ?? undefined} sizes="(min-width:960px) 520px, 100vw" alt="" width="640" height="640" fetchpriority="high">
         <span class="vc-badge urgent" style="animation:none">Featured</span>
         <div class="hero-left cp-bob">
@@ -136,7 +136,7 @@ const community = [
       <div class="grid-cards cp-kids">
         {drawWinners.slice(0, 3).map((w) => (
           <article class="vc">
-            <div class="vc-im" style="aspect-ratio:4/3"><Dartboard class="vc-board" /><span class="vc-badge" style="top:auto;bottom:12px">Winner</span></div>
+            <div class="vc-im" style="aspect-ratio:4/3"><Backdrop class="vc-board" /><span class="vc-badge" style="top:auto;bottom:12px">Winner</span></div>
             <div class="vc-bd"><h3>{w.name}</h3><div class="vc-extra">{w.prizeName}</div><div class="vc-when">{w.competitionTitle} · {ago(w.at)}</div></div>
           </article>
         ))}

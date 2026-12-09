@@ -29,7 +29,8 @@ const OLD: [string, RegExp][] = [
   // The second site this engine was copied from (CPBE is its own brand).
   ["base site name", new RegExp(j("vault", " ?", "nine"), "i")],
   ["base site domain", new RegExp(j("vaultnine", "competitions"), "i")],
-  ["base site prefix", new RegExp("\\b" + j("v", "9") + "[-_]|\\b" + j("V", "9") + "-[A-Z0-9]")],
+  // Also its names run together, such as animation names ("<prefix>up").
+  ["base site prefix", new RegExp("\\b" + j("v", "9") + "[-_a-z]|\\b" + j("V", "9") + "-[A-Z0-9]")],
 ];
 
 const files = execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" })

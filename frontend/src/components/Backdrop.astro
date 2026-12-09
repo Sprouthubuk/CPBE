@@ -1,0 +1,14 @@
+---
+// Rings drawn in code: the placeholder behind product pictures, on cards and on the hero. Decorative, and a
+// stand-in until the bespoke design (SOW 3.1) replaces it.
+interface Props { class?: string; spin?: boolean }
+const { class: cls = "", spin = false } = Astro.props;
+---
+<svg class={`${cls} ${spin ? "cp-slow" : ""}`} viewBox="0 0 200 200" aria-hidden="true">
+  <circle cx="100" cy="100" r="96" fill="#111715"></circle>
+  <circle cx="100" cy="100" r="86" fill="none" stroke="#1B9A47" stroke-width="2" stroke-dasharray="2 10" stroke-linecap="round"></circle>
+  <circle cx="100" cy="100" r="70" fill="none" stroke="#24302A" stroke-width="10"></circle>
+  <circle cx="100" cy="100" r="54" fill="none" stroke="#1B9A47" stroke-width="2" stroke-opacity=".6"></circle>
+  <circle cx="100" cy="100" r="34" fill="none" stroke="#24302A" stroke-width="6"></circle>
+  <circle cx="100" cy="100" r="11" fill="#1B9A47" fill-opacity=".8"></circle>
+</svg>

@@ -2,7 +2,7 @@
 // A competition card: the live draw card (CompCard.dc.html) or the instant win card (InstantCard.dc.html).
 // The whole card is one link (the title's link stretches over it); the free postal link sits above it.
 import Icon from "./Icon.astro";
-import Dartboard from "./Dartboard.astro";
+import Backdrop from "./Backdrop.astro";
 import type { CompetitionSummary } from "../lib/types";
 import { formatCount, formatPence } from "../lib/money";
 import { ukWhen } from "../lib/time";
@@ -26,7 +26,7 @@ const big = c.topPrizePence ? String(Math.round(c.topPrizePence / 100)) : "";
 ---
 <article class="vc">
   <div class={`vc-im ${live ? "" : "vc-tile"}`}>
-    {live ? <Dartboard class="vc-board" /> : (
+    {live ? <Backdrop class="vc-board" /> : (
       <>
         <svg class="vc-stripes" viewBox="0 0 120 120" aria-hidden="true" preserveAspectRatio="none"><polygon points="60,120 85,40 98,40 73,120" fill="#1B9A47" opacity=".55"></polygon><polygon points="78,120 103,40 116,40 91,120" fill="#1B9A47" opacity=".8"></polygon><polygon points="96,120 121,40 134,40 109,120" fill="#2FD36B"></polygon></svg>
         {big && <div class="vc-big" aria-hidden="true"><b>{big}</b></div>}
