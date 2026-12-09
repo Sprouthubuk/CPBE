@@ -543,7 +543,7 @@ class Reports
             'busyIps' => Order::query()->whereNotNull('ip')->where('created_at', '>=', now()->subHour())->selectRaw('ip, COUNT(*) n')->groupBy('ip')
                 ->having('n', '>', 20)->pluck('n', 'ip')->all(),
             // Amendment 3: complaints, system errors and urgent tasks.
-            'complaints' => ContactMessage::query()->whereNull('handled_at')->where('topic', 'like', '%omplain%')->count(),
+            'complaints' => ContactMessage::query()->whereNull('handled_at')->where('kind', 'complaint')->count(),
             'unansweredMessages' => ContactMessage::query()->whereNull('handled_at')->count(),
             'systemErrors' => (Schema::hasTable('failed_jobs') ? (int) DB::table('failed_jobs')->where('failed_at', '>=', now()->subDay())->count() : 0)
                 + Order::query()->where('needs_attention', true)->where('updated_at', '>=', now()->subDay())->count(),

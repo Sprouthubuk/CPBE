@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Services\Donations;
 use App\Services\Reports;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /** SOW 2.20 (9 Dec 2026): donations per competition, each part shown or hidden, and recorded in the reports. */
@@ -22,7 +23,7 @@ class DonationsTest extends TestCase
     private function buy($u, $c, int $quantity)
     {
         return $this->actingAs($u)->postJson('/api/checkout', ['lines' => [['competitionId' => $c->id, 'quantity' => $quantity]],
-            'payWith' => 'wallet', 'useWallet' => true, 'requestId' => (string) \Illuminate\Support\Str::uuid()]);
+            'payWith' => 'wallet', 'useWallet' => true, 'requestId' => (string) Str::uuid()]);
     }
 
     public function test_the_amount_is_the_fixed_part_plus_each_ticket_plus_each_milestone_reached(): void

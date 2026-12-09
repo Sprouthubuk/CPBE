@@ -340,7 +340,7 @@ class ApiTest extends TestCase
         $msg = ['name' => 'A', 'email' => 'a@example.com', 'topic' => 'Help', 'message' => 'Hello there, a question.'];
         $this->postJson('/api/contact', ['email' => 'x'])->assertStatus(422);
         for ($i = 0; $i < 4; $i++) {
-            $this->postJson('/api/contact', $msg)->assertNoContent();
+            $this->postJson('/api/contact', $msg)->assertCreated();
         }
         $this->postJson('/api/contact', $msg)->assertStatus(429);
         $this->assertSame(4, ContactMessage::query()->count());
@@ -460,7 +460,7 @@ class ApiTest extends TestCase
 
     public function test_the_contact_form_bot_trap_saves_nothing(): void
     {
-        $this->postJson('/api/contact', ['name' => 'Bot', 'email' => 'b@example.com', 'topic' => 'x', 'message' => 'Buy cheap things now', 'website' => 'spam.example'])->assertNoContent();
+        $this->postJson('/api/contact', ['name' => 'Bot', 'email' => 'b@example.com', 'topic' => 'x', 'message' => 'Buy cheap things now', 'website' => 'spam.example'])->assertCreated();
         $this->assertSame(0, ContactMessage::query()->count());
     }
 
@@ -492,14 +492,14 @@ class ApiTest extends TestCase
         $msg = ['name' => 'A', 'email' => 'a@example.com', 'topic' => 'Help', 'message' => 'Hello there, a question.'];
         $from = fn (string $ip) => $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])->withHeader('X-Forwarded-For', $ip);
         for ($i = 0; $i < 5; $i++) {
-            $from('203.0.113.7')->postJson('/api/contact', $msg)->assertNoContent();
+            $from('203.0.113.7')->postJson('/api/contact', $msg)->assertCreated();
         }
         $from('203.0.113.7')->postJson('/api/contact', $msg)->assertStatus(429);
-        $from('198.51.100.9')->postJson('/api/contact', $msg)->assertNoContent(); // another visitor isn't affected
+        $from('198.51.100.9')->postJson('/api/contact', $msg)->assertCreated(); // another visitor isn't affected
         // A made-up address added by the visitor doesn't get round it: the address nginx saw is used.
         $from('1.1.1.1, 203.0.113.7')->postJson('/api/contact', $msg)->assertStatus(429);
         // Only the local proxy is trusted: from anywhere else the header is ignored.
-        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.50'])->withHeader('X-Forwarded-For', '198.51.100.77')->postJson('/api/contact', $msg)->assertNoContent();
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.50'])->withHeader('X-Forwarded-For', '198.51.100.77')->postJson('/api/contact', $msg)->assertCreated();
         $this->assertSame(7, ContactMessage::query()->count());
     }
 
