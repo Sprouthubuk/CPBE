@@ -63,7 +63,7 @@ class SiteSettings extends Page
         'google_gtm_id', 'google_ga4_id', 'google_ads_id', 'google_ads_purchase_label', 'weglot_api_key', 'announcement_text', 'announcement_link',
         'credit_card_monthly_cap_pence', 'draw_watch_default', 'winner_announce_default', 'harm_spend_30d_pence', 'harm_top_ups_24h', 'harm_cards_30d',
         'pricing_assistant_every_hours', 'pricing_target_margin_pct', 'draw_stream_default',
-        'season_theme', 'season_banner_text', 'season_banner_link', 'season_colour', 'season_image', 'season_ends_at'];
+        'draw_stream_embed_default', 'season_theme', 'season_banner_text', 'season_banner_link', 'season_colour', 'season_image', 'season_ends_at'];
 
     /** On/off switches: shown as toggles, saved as 1/0. The features start off; the Code 1.10 guard starts on. */
     private const FLAGS = ['feature_vault_case', 'feature_referrals', 'code_instant_majority_guard', 'feature_platform_api', 'pricing_assistant_scheduled'];
@@ -181,6 +181,9 @@ class SiteSettings extends Page
                 TextInput::make('draw_watch_default')->label('How to watch the draw')->maxLength(200),
                 TextInput::make('draw_stream_default')->label('Live stream link (https)')->url()->startsWith(['https://'])->maxLength(300)
                     ->helperText('Where draws are streamed, e.g. your Facebook page\'s live videos. Shown as "Watch Live" on every live draw.'),
+                TextInput::make('draw_stream_embed_default')->label('Live stream player for the website (https)')->url()->startsWith(['https://'])->maxLength(300)
+                    ->rule(fn () => fn ($a, $v, $fail) => $v && ! \App\Http\Presenters\CompetitionPresenter::embeddable($v) ? $fail('Use the player address from Restream, YouTube (…/embed/…) or Facebook (…/plugins/video.php…).') : null)
+                    ->helperText('SOW 2.4: draws go to Facebook, TikTok and the website at once through Restream. Its embed player address shows the stream on every live draw page.'),
                 TextInput::make('winner_announce_default')->label('How the winner is announced')->maxLength(200),
             ]),
             Section::make('Player Protection (Voluntary Code)')->description('Amendment 11. Credit cards: never for instant wins, top-ups or memberships, and no more than this a month on draws (the Code says £250). Harm indicators raise a flag in Player Protection for a person to review.')

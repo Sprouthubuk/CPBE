@@ -1,0 +1,33 @@
+---
+// SOW 2.4 (9 Dec 2026): watch the draw live on the competition page. The player comes from Restream, YouTube or
+// Facebook, so nothing loads until the visitor presses play (no third party before a choice). Then it's a frame
+// the CSP allows (middleware.ts frame-src).
+interface Props { url: string; title: string; drawAt: string | null; when: string | null }
+const { url, title, when } = Astro.props;
+const host = new URL(url).hostname.replace(/^www\./, "").replace(/^player\./, "");
+---
+<div class="panel live-stream" data-testid="live-stream" data-src={url}>
+  <div class="panel-hd"><span>Watch The Draw Live Here</span>{when && <b>{when}</b>}</div>
+  <div class="ls-frame">
+    <button type="button" class="btn btn-y btn-lg ls-play" data-ls-play>Play The Live Stream</button>
+    <p class="hint ls-note">The player comes from {host}. It loads when you press play.</p>
+  </div>
+</div>
+<script define:vars={{ title }}>
+  document.querySelectorAll("[data-ls-play]").forEach((btn) => btn.addEventListener("click", () => {
+    const box = btn.closest("[data-src]");
+    const frame = document.createElement("iframe");
+    frame.src = box.dataset.src;
+    frame.title = `Live stream: ${title}`;
+    frame.allow = "autoplay; fullscreen; picture-in-picture";
+    frame.allowFullscreen = true;
+    frame.referrerPolicy = "strict-origin-when-cross-origin";
+    frame.loading = "eager";
+    box.querySelector(".ls-frame").replaceChildren(frame);
+  }, { once: true }));
+</script>
+<style>
+  .ls-frame { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; display: grid; place-items: center; gap: 8px; padding: 12px; }
+  .ls-frame :global(iframe) { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .ls-note { margin: 0; text-align: center; }
+</style>

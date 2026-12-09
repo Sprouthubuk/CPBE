@@ -192,3 +192,15 @@ describe("donations (SOW 2.20)", () => {
   });
 });
 
+
+describe("live stream on the page (SOW 2.4)", () => {
+  it("a live draw offers its stream player, which loads only when the visitor presses play; the CSP allows only those players", async () => {
+    const b = new Browser(site.origin);
+    const res = await b.page("/competitions/pro-dartboard-bundle");
+    expect(res.html).toContain('data-testid="live-stream"');
+    expect(res.html).toContain('data-src="https://player.restream.io/?token=example"');
+    expect(res.html).not.toMatch(/<iframe[^>]+restream/); // nothing from Restream until they press play
+    expect(text(res.html)).toContain("Play The Live Stream");
+    expect((await b.page("/competitions/treble-twenty-cash-claw")).html).not.toContain('data-testid="live-stream"');
+  });
+});

@@ -102,6 +102,10 @@ class CompetitionResource extends Resource
                 TextInput::make('stream_url')->label('Live stream link (optional)')->url()->startsWith(['https://'])->maxLength(300)
                     ->placeholder(fn () => Setting::get('draw_stream_default') ?: 'https://www.facebook.com/…/live')->columnSpanFull()
                     ->helperText('Shown as a "Watch Live" button on the competition page. Empty uses the default in Settings.'),
+                TextInput::make('stream_embed_url')->label('Live stream player for the website (optional)')->url()->startsWith(['https://'])->maxLength(300)
+                    ->placeholder(fn () => Setting::get('draw_stream_embed_default') ?: 'https://player.restream.io/?token=…')->columnSpanFull()
+                    ->rule(fn () => fn ($a, $v, $fail) => $v && ! \App\Http\Presenters\CompetitionPresenter::embeddable($v) ? $fail('Use the player address from Restream, YouTube (…/embed/…) or Facebook (…/plugins/video.php…).') : null)
+                    ->helperText('So players can watch the draw on the competition page (SOW 2.4). From Restream: the embed player address. Empty uses the default in Settings.'),
                 TextInput::make('announce_info')->label('How the winner is announced (optional)')->maxLength(200)->placeholder(fn () => Setting::get('winner_announce_default'))->columnSpanFull(),
             ]),
             Section::make('Skill Question')->description('Optional, off unless switched on (amendment 6). When on, every paid entry must answer it correctly. The right answer is never shown on the site.')

@@ -105,9 +105,11 @@ final class CompetitionPresenter
         return $this->summary($c) + [
             // Amendment 8: plain answers to how to watch and how the winner is announced.
             'howToWatch' => $c->hasDraw() ? ($c->watch_info ?: (string) Setting::get('draw_watch_default')) : null,
-            // SOW 2.4: the live stream (a link, never an embed: nothing third-party loads on the page) and, once
-            // drawn, the winners straight away with the draw record.
+            // SOW 2.4: the live stream link and, once drawn, the winners straight away with the draw record.
             'streamUrl' => $c->hasDraw() ? self::safeUrl($c->stream_url ?: (string) Setting::get('draw_stream_default')) : null,
+            // SOW 2.4 (9 Dec 2026): the stream player for the page itself. Only these players, and the page loads it
+            // only when the visitor presses play (nothing third-party before a choice).
+            'streamEmbedUrl' => $c->hasDraw() ? self::embeddable($c->stream_embed_url ?: (string) Setting::get('draw_stream_embed_default')) : null,
             'drawResult' => $this->drawResult($c, $v),
             // SOW 2.20: the donation, with only the parts the Client shows (null when off).
             'donation' => app(Donations::class)->forPlayers($c),
@@ -133,6 +135,25 @@ final class CompetitionPresenter
     }
 
     /** Only https links to the stream. */
+    /** Stream players the page may show (the CSP in frontend/src/middleware.ts allows the same ones). */
+    public const STREAM_PLAYERS = [
+        'player.restream.io' => '#^/#',
+        'www.youtube-nocookie.com' => '#^/embed/#',
+        'www.youtube.com' => '#^/embed/#',
+        'www.facebook.com' => '#^/plugins/video\.php#',
+    ];
+
+    public static function embeddable(?string $u): ?string
+    {
+        $u = self::safeUrl($u);
+        $host = $u ? strtolower((string) parse_url($u, PHP_URL_HOST)) : null;
+        if (! $host || ! isset(self::STREAM_PLAYERS[$host]) || parse_url($u, PHP_URL_PORT) || parse_url($u, PHP_URL_USER)) {
+            return null;
+        }
+
+        return preg_match(self::STREAM_PLAYERS[$host], (string) parse_url($u, PHP_URL_PATH)) ? $u : null;
+    }
+
     private static function safeUrl(?string $u): ?string
     {
         return $u && str_starts_with($u, 'https://') && filter_var($u, FILTER_VALIDATE_URL) ? $u : null;

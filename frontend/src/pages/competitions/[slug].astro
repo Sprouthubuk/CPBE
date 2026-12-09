@@ -6,6 +6,7 @@ import Countdown from "../../components/Countdown.astro";
 import Backdrop from "../../components/Backdrop.astro";
 import PostalBox from "../../components/PostalBox.astro";
 import DonationPanel from "../../components/DonationPanel.astro";
+import LiveStream from "../../components/LiveStream.astro";
 import Icon from "../../components/Icon.astro";
 import TicketPicker from "../../islands/TicketPicker";
 import type { CompetitionDetail, CompetitionSummary, WinningNumbersPage } from "../../lib/types";
@@ -70,6 +71,7 @@ const category = isDraw ? (c.tags.includes("cash") ? "Cash" : c.tags.includes("t
           <p class="dr-links"><a class="tap" href={c.drawResult.verifyUrl}>Check the draw</a>{" "}<a class="tap" href={c.drawResult.recordUrl} download={`draw-record-${c.verityRef}.json`}>Download the draw record</a></p>
         </div>
       )}
+      {isDraw && !c.drawResult && c.streamEmbedUrl && <LiveStream url={c.streamEmbedUrl} title={c.title} drawAt={c.drawAt ?? null} when={c.drawAt ? ukDateTime(c.drawAt) : null} />}
       {isDraw && !c.drawResult && c.streamUrl && <a class="btn btn-o tap" data-testid="watch-live" href={c.streamUrl} target="_blank" rel="noopener noreferrer">Watch The Draw Live{c.drawAt ? ` · ${ukDateTime(c.drawAt)}` : ""}</a>}
       <div class="panel">
         <div class="panel-hd"><span>{opensLater ? "Entries open in" : isDraw ? "Draw starts in" : "Closes in"}</span>{isDraw && !opensLater && <b>Winner picked at random</b>}</div>

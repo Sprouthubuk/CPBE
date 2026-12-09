@@ -87,8 +87,13 @@ export interface CompetitionDetail extends CompetitionSummary {
   howToPlay: string | null;
   /** Amendment 8: how to watch the draw (draws), and how the winner is announced. */
   howToWatch?: string | null;
-  /** SOW 2.4: https link to the live stream of the draw (a link only, never embedded), or null. */
+  /** SOW 2.4: https link to the live stream of the draw, or null. */
   streamUrl?: string | null;
+  /**
+   * SOW 2.4 (9 Dec 2026): the stream player to show on the page (Restream, YouTube embed or Facebook video player
+   * only), loaded only when the visitor presses play. Null for instant wins or when none is set.
+   */
+  streamEmbedUrl?: string | null;
   /**
    * SOW 2.20: the donation, with only the parts the Client shows (a hidden part is null). Null when the competition
    * doesn't donate or the Client hides it.

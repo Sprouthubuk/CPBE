@@ -56,7 +56,8 @@ competition's own text, or the defaults from Admin → Settings → On Every Com
 is `[tierName]` when only members of those tiers may buy (null for everyone; postal entry stays open to all), and
 `CompetitionDetail.memberPricePence` is the signed-in member's price after their tier's ticket discount (null
 otherwise). SOW 2.4: `CompetitionDetail.streamUrl` is the https link to the draw's live stream (the competition's own
-or the Settings default; shown as a link, never embedded) and `drawResult` is null until the draw, then
+or the Settings default), and `streamEmbedUrl` is its player for the page (Restream, YouTube embed or Facebook video
+player only; the page loads it only when the visitor presses play) and `drawResult` is null until the draw, then
 `{ drawnAt, verifyUrl, recordUrl, winners: [{ name, prizeName, ticketNumber }] }`, where `recordUrl` is Verity's draw
 record (JSON) for anyone to download and check. Refusal for a non-member: "This competition is for members only. You can still enter free by post."
 

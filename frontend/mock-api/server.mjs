@@ -66,6 +66,7 @@ function detail(c, user) {
     winnerAnnounced: "We contact the winner by email and phone, then show their first name and initial on our Winners page.",
     hasSkillQuestion: Boolean(SKILL[c.slug]),
     streamUrl: c.type === "draw" ? "https://www.facebook.com/example/live" : null,
+    streamEmbedUrl: c.type === "draw" ? "https://player.restream.io/?token=example" : null,
     drawResult: c.drawResult ?? null,
     donation: c.slug === "pro-dartboard-bundle" ? { cause: "The Children’s Hospital", amountPence: 41250, targetPence: 100000, percent: 41, perTicketPence: 10, milestones: [{ tickets: 500, pence: 25000 }], nextMilestone: { tickets: 500, pence: 25000 } } : null,
     heldByMe: held,

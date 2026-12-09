@@ -41,6 +41,9 @@ const CSP = [
   "font-src 'self' data:",
   "media-src 'self' data: blob:",
   "connect-src 'self' https://www.facebook.com https://connect.facebook.net https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com https://*.g.doubleclick.net https://www.google.com https://api.weglot.com https://cdn-api-weglot.com",
+  // SOW 2.4: the draw's live stream player, loaded only when the visitor presses play (the same list as the backend's
+  // CompetitionPresenter::STREAM_PLAYERS).
+  "frame-src 'self' https://player.restream.io https://www.youtube-nocookie.com https://www.youtube.com https://www.facebook.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
