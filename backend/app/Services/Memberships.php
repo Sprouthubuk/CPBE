@@ -9,6 +9,7 @@ use App\Models\MembershipTier;
 use App\Models\Order;
 use App\Models\User;
 use App\Models\Voucher;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -107,6 +108,20 @@ class Memberships
      * or the payment page), and the new tier applies once it's paid. Its full price applies from the next renewal.
      */
     public function upgrade(User $user, MembershipTier $tier): ?Order
+    {
+        // One change at a time per player: a double tap would otherwise charge the stored card twice.
+        $lock = Cache::lock('membership-change:'.$user->id, 60);
+        if (! $lock->get()) {
+            throw new RefusedException('Your last change is still going through. Please wait a moment.', 'membership_busy', 409);
+        }
+        try {
+            return $this->upgradeNow($user, $tier);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function upgradeNow(User $user, MembershipTier $tier): ?Order
     {
         $this->assertCanPay($user);
         $m = $this->current($user);

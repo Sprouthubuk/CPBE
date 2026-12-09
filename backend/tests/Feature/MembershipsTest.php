@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Exceptions\RefusedException;
 use App\Filament\Resources\Memberships\Pages\CreateMembershipTier;
 use App\Filament\Resources\Memberships\Pages\ListMemberships;
 use App\Models\LoyaltyProgramme;
@@ -16,6 +17,7 @@ use App\Services\Memberships;
 use App\Services\Orders;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -154,6 +156,28 @@ class MembershipsTest extends TestCase
         }
         $this->assertSame(1, Order::query()->where('membership_kind', 'renewal')->count(), 'never charged again on its own');
         $this->assertSame('past_due', $m->refresh()->status);
+    }
+
+    /** Overnight review: two upgrade taps at once could charge the stored card twice; the second is told to wait. */
+    public function test_a_second_upgrade_while_one_is_going_through_is_refused(): void
+    {
+        $silver = $this->tier();
+        $gold = $this->tier(['name' => 'Gold', 'price_pence' => 1999]);
+        $u = $this->player();
+        $this->joinByCard($u, $silver);
+        $lock = Cache::lock('membership-change:'.$u->id, 60);
+        $this->assertTrue($lock->get(), 'stand-in for the first tap, still going through');
+        try {
+            $this->memberships()->upgrade($u, $gold);
+            $this->fail('A second upgrade went ahead');
+        } catch (RefusedException $e) {
+            $this->assertSame('membership_busy', $e->reason);
+        } finally {
+            $lock->release();
+        }
+        $this->assertSame(0, Order::query()->where('membership_kind', 'upgrade')->count());
+        $this->memberships()->upgrade($u, $gold);
+        $this->assertSame(1, Order::query()->where('membership_kind', 'upgrade')->where('status', 'paid')->count());
     }
 
     public function test_a_failed_renewal_can_be_paid_now_on_a_new_card(): void
