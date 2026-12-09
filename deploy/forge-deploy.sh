@@ -27,6 +27,9 @@ $FORGE_COMPOSER install --no-dev --no-interaction --prefer-dist --optimize-autol
 $FORGE_PHP artisan storage:link
 $FORGE_PHP artisan vendor:publish --tag=verity-assets --force
 $FORGE_PHP artisan migrate --force
+# The legal pages (resources/legal/*.html): fills any that are missing or still the sample wording; never overwrites
+# wording edited in the admin.
+$FORGE_PHP artisan platform:legal-pages
 $FORGE_PHP artisan optimize
 $FORGE_PHP artisan platform:picture-sizes   # small WebP copies for any picture that lacks them (quick when none are missing)
 $FORGE_PHP artisan filament:optimize || true
