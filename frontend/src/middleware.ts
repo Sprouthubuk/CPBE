@@ -96,7 +96,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
   }
   // Keep the visitor's session alive: pass on cookies Laravel set while rendering.
   // One line per cookie: each API call during the page view refreshes them, and only the newest counts.
-  for (const c of latestSetCookies(setCookies)) res.headers.append("Set-Cookie", c);
+  // Not on /logout: it sets (or clears) the session cookies itself, and the ones from this page view's earlier calls
+  // would put the old session back in the browser.
+  if (path !== "/logout") for (const c of latestSetCookies(setCookies)) res.headers.append("Set-Cookie", c);
   res.headers.set("X-Content-Type-Options", "nosniff");
   res.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   // Game demos may be framed by this site only (the admin's game previewer); every other page never.
