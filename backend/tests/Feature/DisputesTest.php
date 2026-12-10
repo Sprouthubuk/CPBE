@@ -138,6 +138,28 @@ class DisputesTest extends TestCase
         app(Orders::class)->recordRefund($o, $admin, 'again');
     }
 
+    /**
+     * A card that paid after its order closed, when the wallet part (given back at closing) had been spent since: the
+     * wallet part was never taken again. Refunding it must give back only what the order still holds from the wallet.
+     */
+    public function test_a_refund_gives_back_only_the_wallet_money_the_order_still_holds(): void
+    {
+        $c = $this->competition('draw', ['price_pence' => 100, 'max_tickets' => 1000, 'max_per_person' => 1000]);
+        $u = $this->player();
+        $this->topUp($u, 300);
+        $o = app(Orders::class)->checkout($u, [['competitionId' => $c->id, 'quantity' => 5]], 'card', true, null, (string) Str::uuid())['order'];
+        app(Orders::class)->closeUnpaid($o, 'expired');
+        $this->assertSame(300, $this->wallet()->total($u), 'given back at closing');
+        $this->wallet()->adminDebit($u->id, 'deposit', 300, 'spent elsewhere', 'test:spent');
+        $this->gateway()->settle($o->gateway_ref, 'paid');
+        $o = app(Orders::class)->syncWithGateway($o->refresh());
+        $this->assertSame('paid', $o->status);
+        $this->assertTrue($o->needs_attention);
+
+        app(Orders::class)->recordRefund($o, $this->admin(), 'Paid late');
+        $this->assertSame(0, $this->wallet()->total($u), 'nothing was taken from the wallet for this order, so nothing goes back');
+    }
+
     /** A top-up refunded or lost to a chargeback takes its money back out of the wallet (what's left of it), flagged if short. */
     public function test_a_refunded_top_up_takes_the_money_back_out_of_the_wallet(): void
     {

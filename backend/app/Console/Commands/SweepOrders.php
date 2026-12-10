@@ -25,8 +25,9 @@ class SweepOrders extends Command
                 $o = $orders->syncWithGateway($o);
                 if ($o->status === 'paid') {
                     $confirmed++;
-                } elseif (in_array($o->status, Order::UNPAID, true) && $o->created_at->lte(now()->subMinutes(Order::HOLD_MINUTES))) {
+                } elseif (in_array($o->status, Order::UNPAID, true) && ! $o->needs_attention && $o->created_at->lte(now()->subMinutes(Order::HOLD_MINUTES))) {
                     // The tickets were held for HOLD_MINUTES: close it and let them go. A late payment is still confirmed below.
+                    // A flagged one (Cashflows said paid but the answer didn't match) waits for a person.
                     $expired += $orders->closeUnpaid($o, 'expired') ? 1 : 0;
                 }
             });
