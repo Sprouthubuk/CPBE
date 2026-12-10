@@ -14,7 +14,7 @@ const refer = Astro.locals.site.referrals;
     <div class="steps" aria-label="Step 3 of 3"><span class="on"></span><span class="on"></span><span class="on"></span></div>
     <OrderView client:load number={number} initial={order} />
     {refer && order.status === "paid" && order.totalPence > 0 && (
-      <a href="/account/refer" class="notice notice-c" style="text-decoration:none;align-items:center" data-testid="refer-prompt"><Icon name="gift" size={18} /><span style="flex:1">Know someone who'd like this? Invite a friend and you both get {refer.rewardType === "credit" ? "bonus credit" : `${refer.rewardTickets} free tickets`}.</span><Icon name="chev" size={18} /></a>
+      <a href="/account/refer" class="notice notice-c" style="text-decoration:none;align-items:center" data-testid="refer-prompt"><Icon name="gift" size={18} /><span style="flex:1">Know someone who'd like this? Invite a friend and see what you could both get.</span><Icon name="chev" size={18} /></a>
     )}
   </div></section>
 </Layout>

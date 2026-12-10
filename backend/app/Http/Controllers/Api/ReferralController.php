@@ -25,7 +25,19 @@ class ReferralController extends Controller
         $u = $referrals->referrerFor($code);
         abort_unless($u !== null, 404);
 
-        return response()->json(['code' => $u->referral_code, 'firstName' => $u->first_name]);
+        // What the friend gets, from the scheme this referral would join (SOW 2.13) or, with no schemes, the settings.
+        $scheme = $referrals->schemeFor($u);
+        $offer = match (true) {
+            $scheme === false => null,
+            $scheme === null => ['friendReward' => Setting::get('referral_reward_type') === 'credit'
+                ? '£'.number_format(Settings::bounded('referral_reward_credit_pence', 1, 100000) / 100, 2).' bonus credit'
+                : Settings::bounded('referral_reward_tickets', 1, 1000).' free tickets',
+                'qualifying' => 'first_order', 'minSpendPence' => Settings::bounded('referral_min_purchase_pence', 0, 100000)],
+            default => ($what = ReferralScheme::describe((string) $scheme->friend_reward_type, (int) $scheme->friend_reward_amount)) === '' ? null
+                : ['friendReward' => $what, 'qualifying' => (string) $scheme->qualifying, 'minSpendPence' => (int) $scheme->min_spend_pence],
+        };
+
+        return response()->json(['code' => $u->referral_code, 'firstName' => $u->first_name, 'offer' => $offer]);
     }
 
     public function mine(Request $r, Referrals $referrals): JsonResponse

@@ -282,9 +282,13 @@ final class Referrals
             }
             $ref->forceFill(['status' => $capped ? 'capped' : 'rewarded', 'rewarded_at' => now()])->save();
         });
-        foreach ($ref->status === 'rewarded' ? [$ref->referrer, $ref->friend] : [$ref->friend] as $u) {
+        // Only the friend and referrer who were actually given something are told, each about their own reward (a
+        // scheme whose limit was reached, or a side whose reward is "none", gives nothing and sends nothing).
+        $given = ReferralReward::query()->where('referral_id', $ref->id)->whereIn('level', [0, 1])->where('status', 'given')->get();
+        foreach ($given as $reward) {
+            $u = (int) $reward->level === 1 ? $ref->referrer : $ref->friend;
             try {
-                $u->notify(new ReferralRewarded($ref->fresh(), $u->id === $ref->referrer_id));
+                $u->notify(new ReferralRewarded($ref->fresh(), (int) $reward->level === 1, $reward->type, (int) $reward->amount));
             } catch (\Throwable) {
                 Log::warning('Referral notice not sent', ['referral' => $ref->id]);
             }

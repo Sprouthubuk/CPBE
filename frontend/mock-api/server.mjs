@@ -316,7 +316,7 @@ route("POST", "/api/vault-case/:id/added", (_req, res, { params }) => {
 });
 route("GET", "/api/referrals/:code", (_req, res, { params }) => {
   const u = [...users.values()].find((x) => x.referralCode === String(params.code).toUpperCase());
-  return u ? send(res, 200, { code: u.referralCode, firstName: u.firstName }) : fail(res, 404, "Not found.");
+  return u ? send(res, 200, { code: u.referralCode, firstName: u.firstName, offer: { friendReward: "3 free tickets", qualifying: "first_order", minSpendPence: 500 } }) : fail(res, 404, "Not found.");
 });
 route("POST", "/api/auth/register", async (req, res) => {
   const b = await readJson(req);
@@ -366,7 +366,7 @@ route("GET", "/api/me/tickets", authed((_req, res, { user, query }) => {
     const c = byId.get(ts[0].competitionId);
     const toPlay = c.type === "instant" ? ts.filter((t) => !t.played).length : 0;
     const wonPence = ts.filter((t) => t.played && t.prize).reduce((s, t) => s + t.prize.valuePence, 0);
-    return { competition: { id: c.id, slug: c.slug, title: c.title, type: c.type, image: c.image, imageSmall: c.imageSmall, imageSrcset: c.imageSrcset, drawAt: c.drawAt, closesAt: c.closesAt, status: c.status }, orderNumber: ts[0].order, tickets: ts.slice(0, 40).map((t) => ({ number: t.number, won: t.played && !!t.prize, played: t.played, prizeName: t.played && t.prize ? t.prize.name : null })), ticketCount: ts.length, toPlay, wonPence, status: toPlay ? "to_play" : c.type === "draw" ? "in_draw" : wonPence ? "won" : "no_win" };
+    return { competition: { id: c.id, slug: c.slug, title: c.title, type: c.type, image: c.image, imageSmall: c.imageSmall, imageSrcset: c.imageSrcset, drawAt: c.drawAt, closesAt: c.closesAt, status: c.status }, orderNumber: ts[0].order, byPost: false, tickets: ts.slice(0, 40).map((t) => ({ number: t.number, won: t.played && !!t.prize, played: t.played, prizeName: t.played && t.prize ? t.prize.name : null })), ticketCount: ts.length, toPlay, wonPence, status: toPlay ? "to_play" : c.type === "draw" ? "in_draw" : wonPence ? "won" : "no_win" };
   });
   const tab = query.get("tab");
   if (tab === "to-play") data = data.filter((g) => g.toPlay);

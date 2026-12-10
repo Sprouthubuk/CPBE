@@ -196,7 +196,10 @@ export interface WalletTransaction {
 
 export interface TicketGroup {
   competition: Pick<CompetitionSummary, "id" | "slug" | "title" | "type" | "image" | "imageSmall" | "imageSrcset" | "drawAt" | "closesAt" | "status">;
+  /** null for a free postal entry. */
   orderNumber: string | null;
+  /** A free postal entry: its instant result is decided when it's entered, so there's nothing to play. */
+  byPost: boolean;
   /** A preview: the first 40 tickets plus every winning one. `ticketCount` is how many there are. */
   tickets: TicketRow[];
   ticketCount: number;
@@ -253,7 +256,7 @@ export interface VaultCase {
   expiresAt: string;
   lines: {
     competitionId: string; slug: string; title: string; image: string; imageSmall: string; imageSrcset: string | null;
-    soldPercent: number; unitPence: Pence; bundleId: number | null; bundleLabel: string | null; singles: number;
+    soldPercent: number | null; unitPence: Pence; bundleId: number | null; bundleLabel: string | null; singles: number;
     paidQuantity: number; freeQuantity: number; bonusQuantity: number; tickets: number; linePence: Pence;
     /** Neutral note when the draw's promo ticket cap stops its bonus (never a number). */
     notice: string | null;
@@ -325,6 +328,14 @@ export interface MyLoyalty {
   programmes: LoyaltyProgrammeView[];
   redemptions: { id: number; reward: string | null; points: number; status: "done" | "pending" | "fulfilled" | "cancelled"; voucherId: number | null; at: string }[];
   vouchers: Voucher[];
+}
+
+/** GET /api/referrals/{code}: who invited you and, from their scheme (or the settings), what you'd get. */
+export interface ReferralInvite {
+  code: string;
+  firstName: string;
+  /** null when no scheme lets this player refer right now. */
+  offer: { friendReward: string; qualifying: "first_order" | "any_order" | "membership"; minSpendPence: Pence } | null;
 }
 
 export interface MyReferrals {
