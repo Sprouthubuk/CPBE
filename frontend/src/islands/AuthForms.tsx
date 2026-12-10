@@ -3,6 +3,7 @@ import { api, ApiFailure, errorText } from "../lib/api";
 import { safeNext } from "../lib/safe";
 import { Svg } from "./Svg";
 import { track } from "../lib/consent";
+import { parsePounds } from "../lib/money";
 import type { Me } from "../lib/types";
 
 type Errors = Record<string, string>;
@@ -56,10 +57,17 @@ export function JoinForm({ next, referralCode = null }: { next: string | null; r
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    setBusy(true); setErrors({}); setGeneral(null);
+    setErrors({}); setGeneral(null);
+    // A limit the player typed must be one we can read: never an account made with no limit they think they set.
+    const limit = f.limit.trim() === "" ? null : parsePounds(f.limit);
+    if (f.limit.trim() !== "" && limit === null) {
+      setErrors({ monthlyLimitPence: "Enter the limit in pounds, e.g. 50." });
+      return;
+    }
+    setBusy(true);
     const dob = `${f.year.padStart(4, "0")}-${f.month.padStart(2, "0")}-${f.day.padStart(2, "0")}`;
     try {
-      const me = await api<Me>("/api/auth/register", { json: { firstName: f.firstName.trim(), lastName: f.lastName.trim(), email: f.email.trim(), password: f.password, dateOfBirth: dob, marketingOptIn: f.marketing, ...(f.limit.trim() !== "" ? { monthlyLimitPence: Math.round(Number(f.limit.replace(/[£,\s]/g, "")) * 100) } : {}), deviceId: deviceId(), next: safeNext(next, "/competitions"), ...(referralCode ? { referralCode } : {}) } });
+      const me = await api<Me>("/api/auth/register", { json: { firstName: f.firstName.trim(), lastName: f.lastName.trim(), email: f.email.trim(), password: f.password, dateOfBirth: dob, marketingOptIn: f.marketing, ...(limit !== null ? { monthlyLimitPence: limit } : {}), deviceId: deviceId(), next: safeNext(next, "/competitions"), ...(referralCode ? { referralCode } : {}) } });
       // The same id the server sends (reg-{id}), so Meta counts the sign-up once.
       track("CompleteRegistration", {}, `reg-${me.id}`);
       window.location.assign(`/verify-email?next=${encodeURIComponent(safeNext(next, "/competitions"))}`);

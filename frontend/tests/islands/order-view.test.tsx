@@ -54,3 +54,19 @@ describe("order page: a refunded order", () => {
     expect(screen.queryByText("1")).toBeNull();
   });
 });
+
+describe("order page: a card payment Cashflows hasn't confirmed", () => {
+  it("after two minutes of checking it says so, instead of spinning for ever", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...order, status: "pending_payment", lines: [] }), { status: 200, headers: { "Content-Type": "application/json" } })));
+      render(<OrderView number="CP-1" initial={{ ...order, status: "pending_payment" }} />);
+      for (let i = 0; i < 45; i++) await vi.advanceTimersByTimeAsync(3000);
+      const box = await screen.findByTestId("order-pending");
+      expect(box.textContent).toContain("still waiting");
+      expect(box.textContent).toContain("CP-1");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

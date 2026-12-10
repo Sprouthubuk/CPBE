@@ -86,8 +86,8 @@ export default function TicketPicker(p: PickerProps) {
       try {
         const c = await api<CompetitionDetail>(`/api/competitions/${encodeURIComponent(p.slug)}`);
         setBundles(Array.isArray(c.bundles) ? c.bundles : []);
-        setSold({ percent: c.soldPercent ?? 0, out: c.status === "sold_out" });
-        window.dispatchEvent(new CustomEvent("cp-sold", { detail: { slug: p.slug, percent: c.soldPercent } }));
+        setSold({ percent: c.soldPercent, out: c.status === "sold_out" });
+        window.dispatchEvent(new CustomEvent("cp-sold", { detail: { slug: p.slug, percent: c.soldPercent, left: c.ticketsLeft, max: c.maxTickets, soldOut: c.status === "sold_out" } }));
       } catch { /* try again next minute */ }
     }, 60000);
     return () => window.clearInterval(t);

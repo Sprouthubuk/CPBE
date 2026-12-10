@@ -8,7 +8,7 @@ export function ukDateTime(iso: string): string {
 }
 
 export function ukTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString("en-GB", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).replace(":00", "").replace(" ", "");
+  return new Date(iso).toLocaleTimeString("en-GB", { timeZone: TZ, hour: "numeric", minute: "2-digit", hour12: true }).replace(":00", "").replace(/\s+/g, "");
 }
 
 export function ukDate(iso: string): string {

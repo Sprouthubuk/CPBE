@@ -54,6 +54,16 @@ describe("UK time", () => {
     expect(ukTime("2026-12-01T20:30:00Z")).toMatch(/^8:30\s?pm$/i);
     expect(ukDateTime("2026-12-24T20:00:00Z")).toMatch(/Thu,? 24 Dec, 8\s?pm/i);
   });
+  it("is the same short form whichever space the browser puts before am/pm (newer browsers use a narrow one)", () => {
+    const real = Date.prototype.toLocaleTimeString;
+    Date.prototype.toLocaleTimeString = function () { return "8:30\u202fpm"; };
+    try {
+      expect(ukTime("2026-12-01T20:30:00Z")).toBe("8:30pm");
+    } finally {
+      Date.prototype.toLocaleTimeString = real;
+    }
+    expect(ukTime("2026-12-01T20:30:00Z")).toBe("8:30pm");
+  });
   it("counts down and says Closed at zero", () => {
     const now = Date.parse("2026-11-12T12:00:00Z");
     expect(remaining("2026-11-13T13:01:05Z", now)).toEqual({ days: 1, hours: 1, mins: 1, secs: 5, done: false });
