@@ -139,7 +139,8 @@ export function restoreAside(orderNumber: string): boolean {
       write(saved);
     } else if (saved && Array.isArray(saved.add)) {
       const add = (saved.add as BasketLine[]).filter((l) => l && typeof l.competitionId === "string");
-      const kind = (l: BasketLine) => `${l.competitionId}:${l.bundleId ? `b${l.bundleId}` : "s"}`;
+      // The same kind of line for the same draw is replaced (a draw holds one bundle, and one line of single tickets).
+      const kind = (l: BasketLine) => `${l.competitionId}:${l.bundleId ? "b" : "s"}`;
       const taken = new Set(add.map(kind));
       write([...readBasket().filter((l) => !taken.has(kind(l))), ...add]);
     }

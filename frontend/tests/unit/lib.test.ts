@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { formatMoney, formatPence, parsePounds } from "../../src/lib/money";
 import { safeNext } from "../../src/lib/safe";
 import { ago, endsIn, remaining, ukDateTime, ukTime, ukWhen } from "../../src/lib/time";
-import { addBoxLines, addToBasket, boxIdsIn, clearBasket, readBasket, removeFromBasket, restoreAside, setAside, setQuantity } from "../../src/lib/basket";
+import { addBoxLines, addBundle, addToBasket, boxIdsIn, clearBasket, readBasket, removeFromBasket, restoreAside, setAside, setQuantity } from "../../src/lib/basket";
 import { lineMakeup } from "../../src/lib/bundles";
 
 describe("money", () => {
@@ -106,6 +106,13 @@ describe("basket", () => {
     expect(readBasket()).toEqual([{ competitionId: "other", quantity: 2 }]);
     expect(restoreAside("CP-9")).toBe(true);
     expect(readBasket()).toEqual([{ competitionId: "other", quantity: 2 }, { competitionId: "x", quantity: 0, bundleId: 3 }]);
+  });
+
+  it("a failed 'buy now' bundle replaces another bundle of the same draw: a draw holds one bundle", () => {
+    addBundle("x", 2);
+    setAside("CP-8", [{ competitionId: "x", quantity: 0, bundleId: 5 }]);
+    expect(restoreAside("CP-8")).toBe(true);
+    expect(readBasket()).toEqual([{ competitionId: "x", quantity: 0, bundleId: 5 }]);
   });
 
   it("a Vault Case takes the place of the same kind of line for each draw and keeps its box id", () => {

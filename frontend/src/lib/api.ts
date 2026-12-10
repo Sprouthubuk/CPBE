@@ -147,8 +147,13 @@ let csrfReady: Promise<void> | null = null;
 async function ensureCsrf(force = false): Promise<void> {
   if (force) csrfReady = null;
   else if (readCookie("XSRF-TOKEN")) return;
-  csrfReady ??= fetch("/sanctum/csrf-cookie", { credentials: "include" }).then(() => undefined);
-  await csrfReady;
+  // Only a fetch in progress is shared. Once it settles it's forgotten, so a later write without the cookie (it expired,
+  // or the fetch failed on a dropped connection) asks again instead of failing for good.
+  const pending = (csrfReady ??= fetch("/sanctum/csrf-cookie", { credentials: "include" }).then(
+    () => { csrfReady = null; },
+    (e) => { csrfReady = null; throw e; },
+  ));
+  await pending;
 }
 
 /**
@@ -169,16 +174,17 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
     headers: { ...headers, ...((init.headers as Record<string, string>) ?? {}) },
     body: init.json !== undefined ? JSON.stringify(init.json) : init.body,
   });
+  if (res.status === 419 && method !== "GET" && !retried) {
+    await ensureCsrf(true);
+    return api<T>(path, init, true);
+  }
   const text = await res.text();
   let body: unknown = null;
   try {
     body = text ? JSON.parse(text) : null;
   } catch {
-    body = { message: "Something went wrong. Please try again." };
-  }
-  if (res.status === 419 && method !== "GET" && !retried) {
-    await ensureCsrf(true);
-    return api<T>(path, init, true);
+    // Not JSON (a proxy's or Wi-Fi login page, nginx's error page): a broken answer, never data.
+    throw new ApiFailure(res.ok ? 502 : res.status, { message: "Something went wrong. Please try again." });
   }
   if (!res.ok) throw new ApiFailure(res.status, body as ApiError);
   return body as T;

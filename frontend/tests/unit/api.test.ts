@@ -30,4 +30,27 @@ describe("browser api", () => {
     expect(errorText(e, "email")).toBe("Enter an email.");
     expect(errorText(new TypeError("Failed to fetch"))).toMatch(/couldn't reach the server/);
   });
+  it("never hands back a page that isn't JSON as if it were the answer", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>Wi-Fi login</html>", { status: 200 })));
+    const e = await api("/api/orders/CP-1/return", { json: {} }).catch((x) => x);
+    expect(e).toBeInstanceOf(ApiFailure);
+    expect((e as ApiFailure).status).toBe(502);
+  });
+  it("one failed security-token fetch doesn't break every later write on the page", async () => {
+    for (const path of ["", "; Path=/", "; Path=/api"]) document.cookie = `XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT${path}`;
+    expect(document.cookie).not.toContain("XSRF-TOKEN=");
+    let csrfCalls = 0;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("csrf-cookie")) {
+        csrfCalls++;
+        if (csrfCalls === 1) throw new TypeError("Failed to fetch");
+        document.cookie = "XSRF-TOKEN=fresh; Path=/";
+        return new Response(null, { status: 204 });
+      }
+      return Response.json({ ok: true });
+    }));
+    await expect(api("/api/a", { json: {} })).rejects.toBeInstanceOf(TypeError);
+    await expect(api("/api/a", { json: {} })).resolves.toEqual({ ok: true });
+    expect(csrfCalls).toBe(2);
+  });
 });

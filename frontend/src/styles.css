@@ -1,4 +1,4 @@
-/* Brand Name: self-hosted Barlow, Barlow Condensed and JetBrains Mono (SIL OFL, public/fonts). */
+/* Self-hosted Barlow, Barlow Condensed and JetBrains Mono (SIL OFL, public/fonts). */
 @font-face{font-family:'Barlow Condensed';src:url('/fonts/barlow-condensed-latin-700-italic.woff2') format('woff2');font-weight:700;font-style:italic;font-display:swap}
 @font-face{font-family:'Barlow Condensed';src:url('/fonts/barlow-condensed-latin-800-italic.woff2') format('woff2');font-weight:800;font-style:italic;font-display:swap}
 @font-face{font-family:'Barlow Condensed';src:url('/fonts/barlow-condensed-latin-900-italic.woff2') format('woff2');font-weight:900;font-style:italic;font-display:swap}
@@ -482,7 +482,7 @@ label:has(> .sw),label:has(.sw){min-height:44px;align-items:center}
 
 
 /* =====================================================================================
-   Brand Name design layer (design/vault-nine-v2-handoff.md). Tokens are in :root at the top.
+   The site design layer (a stand-in until the bespoke design, SOW 2.1). Tokens are in :root at the top.
    It restyles the shared classes, so every page gets the look; pages built from the
    design files add their own pieces below.
    ===================================================================================== */

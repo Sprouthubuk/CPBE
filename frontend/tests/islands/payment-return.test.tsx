@@ -32,4 +32,15 @@ describe("back from the payment page", () => {
     render(<PaymentReturn number="CP-3A9F2B7C" leftAs="failed" />);
     expect((await screen.findByTestId("payment-return")).textContent).toContain("No money was taken");
   });
+
+  it("when the check itself fails, it never says nothing was taken and keeps the basket aside", async () => {
+    localStorage.setItem("cp-basket-v1:aside:CP-3A9F2B7C", JSON.stringify([{ competitionId: "c1", quantity: 2 }]));
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>Bad gateway</html>", { status: 502 })));
+    render(<PaymentReturn number="CP-3A9F2B7C" leftAs="failed" />);
+    const box = await screen.findByTestId("payment-return");
+    expect(box.textContent).not.toContain("No money was taken");
+    expect(box.textContent).toContain("couldn’t check");
+    expect(box.querySelector('a[href="/order/CP-3A9F2B7C"]')).not.toBeNull();
+    expect(localStorage.getItem("cp-basket-v1:aside:CP-3A9F2B7C")).not.toBeNull();
+  });
 });

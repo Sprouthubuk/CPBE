@@ -1,8 +1,9 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import Icon from "../components/Icon.astro";
-import { FAQS, FAQ_CATEGORIES } from "../lib/faqs";
+import { faqs, FAQ_CATEGORIES } from "../lib/faqs";
 import { faqLd } from "../lib/seo";
+const FAQS = faqs(Astro.locals.site);
 const cat = Astro.url.searchParams.get("c");
 const q = (Astro.url.searchParams.get("q") ?? "").trim().toLowerCase().slice(0, 60);
 const list = FAQS.filter(([c, qq, a]) => (!cat || c === cat) && (!q || `${qq} ${a}`.toLowerCase().includes(q)));

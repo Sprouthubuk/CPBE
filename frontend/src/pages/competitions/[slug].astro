@@ -40,7 +40,7 @@ const [lead, tail] = splitTitle(c.title);
 const category = isDraw ? (c.tags.includes("cash") ? "Cash" : c.tags.includes("tech") ? "Tech" : null) : null;
 ---
 <Layout title={c.title} fullTitle={pageTitle(competitionTitle(c))} active={isDraw ? "competitions" : "instant"} description={competitionDescription(c)} shareImage={c.image} jsonLd={[breadcrumbLd(new URL(Astro.site ?? Astro.url).origin, [["Home", "/"], [isDraw ? "Live Draws" : "Instant Wins", `/competitions?type=${isDraw ? "draw" : "instant"}`], [c.title, `/competitions/${c.slug}`]])]}>
-<main class="wrap" style="padding-top:20px">
+<div class="wrap" style="padding-top:20px">
   <a href="/competitions" class="row g8 mob" style="color:var(--text-2);text-decoration:none;font-weight:700;font-size:14px;min-height:44px"><Icon name="back" size={18} />All Competitions</a>
   <nav aria-label="Breadcrumb" class="dsk crumbs" style="font-size:13px;color:var(--muted);margin-bottom:12px"><a href="/">Home</a> / <a href={`/competitions?type=${c.type}`}>{isDraw ? "Live Draws" : "Instant Wins"}</a> / <span style="color:var(--text)">{c.title}</span></nav>
   <div class="pdp">
@@ -196,7 +196,7 @@ const category = isDraw ? (c.tags.includes("cash") ? "Cash" : c.tags.includes("t
   </section>
 
   {more.length > 0 && <section class="cp-sec" style="padding-bottom:88px"><h2 class="h2" style="margin-bottom:20px">{isDraw ? <>More <span class="np">Draws</span></> : <>You Might <span class="np">Also Like</span></>}</h2><div class="grid-cards cp-kids">{more.map((o) => <CompCard c={o} />)}</div></section>}
-</main>
+</div>
 {open && <div class="mob" style="height:72px" aria-hidden="true"></div>}
 <script define:vars={{ slug: c.slug, title: c.title, price: c.pricePence }}>
   window.addEventListener("load", () => window.cpTrack?.("ViewContent", { content_ids: [slug], content_name: title, content_type: "product", value: price / 100, currency: "GBP" }));

@@ -47,6 +47,8 @@ describe("every public page renders", () => {
       expect(t).toMatch(expected);
       expect(t).not.toMatch(/\bundefined\b|\bNaN\b|\[object Object\]/);
       expect(html).toContain('<html lang="en-GB">');
+      // One main landmark per page (full-coverage audit: the competition page had a second one inside the layout's).
+      expect(html.match(/<main[\s>]/g)?.length ?? 0, path).toBe(1);
       if (!NO_FOOTER.has(path)) expect(html).toContain(COMPANY.legalName); // company details in the footer
     });
   }
