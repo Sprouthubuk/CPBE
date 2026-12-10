@@ -22,10 +22,15 @@ class Settlements
             throw new \DomainException('The file needs a header row and at least one line.');
         }
         $head = array_map(fn ($h) => Str::lower(trim((string) $h)), $rows[0]);
-        $col = function (array $words) use ($head): ?int {
-            foreach ($head as $i => $h) {
-                foreach ($words as $w) {
-                    if (str_contains($h, $w)) {
+        // The best match wins: each word in turn, most specific first, over every header (so "Settlement Amount"
+        // is never taken for the date because it came before "Settlement Date"). A column already taken isn't reused.
+        $taken = [];
+        $col = function (array $words) use ($head, &$taken): ?int {
+            foreach ($words as $w) {
+                foreach ($head as $i => $h) {
+                    if (! in_array($i, $taken, true) && str_contains($h, $w)) {
+                        $taken[] = $i;
+
                         return $i;
                     }
                 }
@@ -33,10 +38,10 @@ class Settlements
 
             return null;
         };
-        $ref = $col(['payment job', 'job ref', 'reference', 'transaction id', 'payment id']);
-        $num = $col(['order number', 'order ref', 'order', 'merchant ref']);
         $amt = $col(['amount', 'value', 'gross']);
-        $date = $col(['settle', 'date']);
+        $ref = $col(['payment job', 'job ref', 'transaction id', 'payment id', 'payment ref', 'reference']);
+        $num = $col(['order number', 'order ref', 'merchant ref', 'order']);
+        $date = $col(['settlement date', 'settled', 'date', 'settle']);
         if ($amt === null || ($ref === null && $num === null)) {
             throw new \DomainException('Couldn’t find the amount and a reference or order number column.');
         }
@@ -57,7 +62,9 @@ class Settlements
                     $settled = null;
                 }
             }
-            SettlementLine::query()->create(['batch' => $batch, 'reference' => $reference ?: null, 'order_number' => $number ?: $order?->number,
+            // Kept to the columns' sizes (a provider's long ids must never stop the upload).
+            SettlementLine::query()->create(['batch' => $batch, 'reference' => $reference ? mb_substr($reference, 0, 80) : null,
+                'order_number' => $number ? mb_substr($number, 0, 40) : $order?->number,
                 'amount_pence' => $pence, 'settled_on' => $settled, 'order_id' => $order?->id, 'match' => $match]);
             $out['lines']++;
             $out[$match === 'matched' ? 'matched' : ($match === 'amount' ? 'amount' : 'unmatched')] = ($out[$match === 'matched' ? 'matched' : ($match === 'amount' ? 'amount' : 'unmatched')] ?? 0) + 1;

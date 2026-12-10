@@ -649,7 +649,9 @@ class Reports
             'chargebacksLost' => (int) Dispute::query()->where('kind', 'chargeback')->whereIn('status', ['lost', 'accepted'])->whereBetween('closed_at', [$from, $to])->sum('amount_pence'),
             'walletCash' => $bal('deposit'), 'walletWinnings' => $bal('winnings'), 'walletBonus' => $bal('bonus'),
             'cardTaken' => (int) Order::query()->whereIn('status', ['paid', 'refunded'])->whereBetween('paid_at', [$from, $to])->sum('card_pence'),
-            'settled' => (int) SettlementLine::query()->whereBetween('settled_on', [$from->toDateString(), $to->toDateString()])->sum('amount_pence'),
+            // Settlement dates are UK days.
+            'settled' => (int) SettlementLine::query()->whereDate('settled_on', '>=', $from->copy()->timezone('Europe/London')->toDateString())
+                ->whereDate('settled_on', '<=', $to->copy()->timezone('Europe/London')->toDateString())->sum('amount_pence'),
             'unmatched' => SettlementLine::query()->where('match', '!=', 'matched')->count(),
             'prizesToSend' => PrizeClaim::query()->where('status', 'open')->count(),
         ];
