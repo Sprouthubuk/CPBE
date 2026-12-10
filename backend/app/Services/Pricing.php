@@ -253,7 +253,7 @@ final class Pricing
     {
         $code = PromoCode::query()->where('code', $codeText)->where('active', true)->first();
         if (! $code || ($code->starts_at && $code->starts_at->isFuture()) || ($code->expires_at && $code->expires_at->isPast())
-            || ($code->max_uses !== null && $code->uses >= $code->max_uses)) {
+            || ($code->max_uses !== null && $code->usesTaken() >= $code->max_uses)) {
             return [null, "That promo code isn't valid."];
         }
         if ($user && $code->max_uses_per_player !== null && $code->usesBy($user) >= $code->max_uses_per_player) {

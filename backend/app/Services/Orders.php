@@ -74,6 +74,10 @@ final class Orders
             $this->wallet->lock($user->id);
             // One buyer at a time per competition, so two orders can't both take the last tickets.
             Competition::query()->whereIn('id', collect($lines)->pluck('competitionId')->unique()->sort()->values())->orderBy('id')->lockForUpdate()->get(['id']);
+            // And one at a time per promo code, so two players can't both take its last use.
+            if ($promoCode !== null && trim($promoCode) !== '') {
+                PromoCode::query()->where('code', strtoupper(trim($promoCode)))->lockForUpdate()->value('id');
+            }
             $user->refresh();
             $priced = $this->pricing->price($lines, $user, $promoCode);
             $lineProblem = collect($priced['lines'])->firstWhere('problem', '!=', null);
