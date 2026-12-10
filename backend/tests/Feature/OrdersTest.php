@@ -4,10 +4,13 @@ namespace Tests\Feature;
 
 use App\Exceptions\RefusedException;
 use App\Models\LedgerEntry;
+use App\Models\Membership;
 use App\Models\Order;
 use App\Models\PrizeClaim;
 use App\Models\Setting;
 use App\Notifications\OrderReceipt;
+use App\Payments\GatewayAnswer;
+use App\Payments\PaymentGateway;
 use App\Services\Fulfilment;
 use App\Services\Orders;
 use App\Services\PlayCheck;
@@ -111,6 +114,59 @@ class OrdersTest extends TestCase
         $this->assertSame('pending_payment', $this->orders()->syncWithGateway($order)->status);
         $this->assertNull($order->refresh()->paid_at);
         $this->assertSame(0, EntryGroup::query()->count());
+    }
+
+    public function test_a_payment_taken_for_a_different_amount_is_flagged_and_never_closed_by_the_sweep(): void
+    {
+        $u = $this->player();
+        $this->topUp($u, 100);
+        $c = $this->competition('draw');
+        $order = $this->buy($u, $c, 20, 'card', true)['order'];
+        $this->gateway()->settle($order->gateway_ref, 'paid', 'debit', 100);
+        $order = $this->orders()->syncWithGateway($order);
+        $this->assertTrue($order->needs_attention, 'Cashflows took money it does not match: a person checks it');
+        $this->assertStringContainsString('Cashflows says paid', $order->attention_reason);
+
+        // Long past the hold: the sweep must not close it and hand the wallet part back as if nothing was taken.
+        Carbon::setTestNow(now()->addHour());
+        $this->artisan('orders:sweep')->assertSuccessful();
+        $order->refresh();
+        $this->assertSame('pending_payment', $order->status);
+        $this->assertSame(0, $this->wallet()->total($u));
+        Carbon::setTestNow();
+    }
+
+    public function test_a_renewal_paid_for_a_different_amount_is_flagged_not_failed(): void
+    {
+        $u = $this->player();
+        $c = $this->competition('draw');
+        $order = $this->buy($u, $c, 20, 'card', false)['order'];
+        $answer = new GatewayAnswer('FAKE-R1', $order->number, 1, 'GBP', 'paid', 'debit');
+        $gateway = new class($answer) implements PaymentGateway
+        {
+            public function __construct(private GatewayAnswer $a) {}
+
+            public function createPaymentJob(Order $order, string $email, array $returnUrls, ?int $recurringDays = null, bool $debitOnly = false): array
+            {
+                return [];
+            }
+
+            public function chargeRecurring(string $parentReference, Order $order, int $recurringDays): ?GatewayAnswer
+            {
+                return $this->a;
+            }
+
+            public function lookup(string $jobReference): ?GatewayAnswer
+            {
+                return null;
+            }
+        };
+        $this->app->instance(PaymentGateway::class, $gateway);
+        $m = (new Membership)->forceFill(['gateway_parent_ref' => 'FAKE-PARENT']);
+        $this->assertNull(app(Orders::class)->chargeRenewal($m, $order));
+        $order->refresh();
+        $this->assertTrue($order->needs_attention);
+        $this->assertNotContains($order->status, Order::CLOSED);
     }
 
     public function test_a_failed_card_payment_closes_the_order_and_gives_the_wallet_part_back(): void

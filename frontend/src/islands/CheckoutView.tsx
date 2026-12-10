@@ -31,7 +31,9 @@ export default function CheckoutView({ buy, walletPence, minCardPence, minDeposi
   const [promoApplied, setPromoApplied] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [rid] = useState(requestId);
+  // One id per attempt: a double tap or a lost answer sends the same one, so the server never buys twice. Once the
+  // server has said that attempt is over (the payment page didn't open, or the order closed), the next try is new.
+  const [rid, setRid] = useState(requestId);
   const [needLimits, setNeedLimits] = useState(false);
 
   useEffect(() => { setLines(direct ?? readBasket()); }, [direct]);
@@ -75,6 +77,7 @@ export default function CheckoutView({ buy, walletPence, minCardPence, minDeposi
       if (!direct) clearBasket();
       window.location.assign(`/order/${encodeURIComponent(res.order.number)}`);
     } catch (e) {
+      if (e instanceof ApiFailure && ["gateway_unavailable", "order_closed"].includes(e.body?.code ?? "")) setRid(requestId());
       if (e instanceof ApiFailure && e.body?.code === "limits_prompt") setNeedLimits(true);
       else setError(errorText(e));
       setBusy(false);

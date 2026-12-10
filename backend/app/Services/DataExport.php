@@ -52,8 +52,12 @@ final class DataExport
             $out = fopen($file, 'w');
             $n = 0;
             $q = DB::table($table)->select($cols);
-            $key = in_array('id', $cols, true) ? 'id' : $cols[0];
-            $q->orderBy($key)->chunk(1000, function ($rows) use ($out, &$n) {
+            // A stable order over every page (a table without an id is ordered by all its columns, so no row is
+            // skipped or repeated between pages).
+            foreach (in_array('id', $cols, true) ? ['id'] : $cols as $key) {
+                $q->orderBy($key);
+            }
+            $q->chunk(1000, function ($rows) use ($out, &$n) {
                 foreach ($rows as $r) {
                     fwrite($out, json_encode($r, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)."\n");
                     $n++;
@@ -93,7 +97,9 @@ final class DataExport
     /** @return list<string> */
     public function tables(): array
     {
-        $names = array_map(fn ($t) => is_array($t) ? $t['name'] : $t, Schema::getTables());
+        // This site's database only: on a shared server the same user can see other sites' databases, and Laravel's
+        // table list covers every schema it can see.
+        $names = array_map(fn ($t) => is_array($t) ? $t['name'] : $t, Schema::getTables(Schema::getCurrentSchemaListing()));
 
         return array_values(array_filter($names, fn ($t) => ! in_array($t, self::SKIP_TABLES, true) && ! str_starts_with($t, 'sqlite_')));
     }

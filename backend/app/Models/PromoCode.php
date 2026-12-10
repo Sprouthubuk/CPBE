@@ -65,6 +65,15 @@ class PromoCode extends Model
     }
 
     /** How many of this player's orders have used the code (paid, or still waiting for payment). */
+    /**
+     * Uses taken against the overall limit: paid orders and ones still being paid (a closed order gives its use back).
+     * Never fewer than the paid count kept on the code.
+     */
+    public function usesTaken(): int
+    {
+        return max((int) $this->uses, Order::query()->where('promo_code', $this->code)->whereNotIn('status', Order::CLOSED)->count());
+    }
+
     public function usesBy(User $user): int
     {
         return Order::query()->where('user_id', $user->id)->where('promo_code', $this->code)

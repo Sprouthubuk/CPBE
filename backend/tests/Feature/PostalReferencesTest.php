@@ -78,6 +78,20 @@ class PostalReferencesTest extends TestCase
         app(Postal::class)->importCsv(null, "email,received_at\na@b.c,21/11/2026", $admin);
     }
 
+    /** Deep scan: a provider's long envelope id (over the column's 100 characters) stopped the import part-way on MySQL. */
+    public function test_a_long_envelope_id_still_imports_once(): void
+    {
+        $admin = $this->admin();
+        $c = $this->competition('draw');
+        $code = PostalReference::pretty(PostalReference::for($this->player(), $c)->code);
+        $id = str_repeat('E', 150);
+        $csv = "reference,received_at,id\n{$code},".now('Europe/London')->subHour()->format('d/m/Y H:i').",{$id}\n";
+        $this->assertSame(1, app(Postal::class)->importCsv(null, $csv, $admin)['entered']);
+        $again = app(Postal::class)->importCsv(null, $csv, $admin);
+        $this->assertSame([0, 'duplicate'], [$again['entered'], $again['rows'][0]['status']]);
+        $this->assertLessThanOrEqual(100, strlen((string) PostalEntry::query()->value('provider_ref')));
+    }
+
     public function test_any_providers_file_layout_imports_once_its_format_is_saved(): void
     {
         $admin = $this->admin();

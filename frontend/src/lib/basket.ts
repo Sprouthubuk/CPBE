@@ -105,6 +105,13 @@ export function removeFromBasket(competitionId: string, bundleId: number | null 
   return next;
 }
 
+/** Take every line for these competitions out (ones the server no longer knows). */
+export function dropCompetitions(ids: string[]): BasketLine[] {
+  const next = readBasket().filter((l) => !ids.includes(l.competitionId));
+  write(next);
+  return next;
+}
+
 export function clearBasket() {
   write([]);
 }

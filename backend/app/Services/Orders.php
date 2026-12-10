@@ -74,6 +74,10 @@ final class Orders
             $this->wallet->lock($user->id);
             // One buyer at a time per competition, so two orders can't both take the last tickets.
             Competition::query()->whereIn('id', collect($lines)->pluck('competitionId')->unique()->sort()->values())->orderBy('id')->lockForUpdate()->get(['id']);
+            // And one at a time per promo code, so two players can't both take its last use.
+            if ($promoCode !== null && trim($promoCode) !== '') {
+                PromoCode::query()->where('code', strtoupper(trim($promoCode)))->lockForUpdate()->value('id');
+            }
             $user->refresh();
             $priced = $this->pricing->price($lines, $user, $promoCode);
             $lineProblem = collect($priced['lines'])->firstWhere('problem', '!=', null);
@@ -232,7 +236,13 @@ final class Orders
             return true;
         }
         if (isset($why) && $why) {
+            // Cashflows says it took a payment that doesn't match: never confirmed, never failed (the player would be
+            // asked to pay again). A person checks it.
             Log::error('Recurring answer does not match the order; not confirmed', ['order' => $order->number, 'why' => $why]);
+            DB::transaction(fn () => $this->fulfilment->flag(Order::query()->lockForUpdate()->findOrFail($order->id),
+                "Cashflows says paid, but {$why}. Not confirmed: check Cashflows before doing anything."));
+
+            return null;
         }
         $this->closeUnpaid($order, 'failed');
 
@@ -294,9 +304,15 @@ final class Orders
         }
         if ($answer->status === 'paid') {
             if ($why = $answer->matches($order->gateway_ref, $order->number, $order->card_pence)) {
+                // Money may have been taken: never confirmed, and never closed as if nothing was (the sweep leaves
+                // flagged orders alone). A person checks Cashflows.
                 Log::error('Gateway answer does not match the order; not confirmed', ['order' => $order->number, 'why' => $why]);
+                if (! $order->needs_attention) {
+                    DB::transaction(fn () => $this->fulfilment->flag(Order::query()->lockForUpdate()->findOrFail($order->id),
+                        "Cashflows says paid, but {$why}. Not confirmed: check Cashflows before doing anything."));
+                }
 
-                return $order;
+                return $order->refresh();
             }
             DB::transaction(fn () => $this->markPaid(Order::query()->lockForUpdate()->findOrFail($order->id), $answer->cardType, $answer->cardToken));
 
@@ -358,7 +374,9 @@ final class Orders
             }
             if (! $o->isDeposit() && $kind === 'refund') {
                 $expiry = now()->addDays(Settings::bonusExpiryDays());
-                foreach (['deposit' => $o->paid_deposit_pence, 'bonus' => $o->paid_bonus_pence, 'winnings' => $o->paid_winnings_pence] as $bucket => $amount) {
+                // What the order really holds from the wallet (from the ledger), not what it first took: a wallet part
+                // given back at closing and never taken again must not be paid back twice.
+                foreach ($this->wallet->heldByOrder($o) as $bucket => $amount) {
                     if ($amount > 0) {
                         $this->wallet->credit($o->user_id, $bucket, (int) $amount, 'Refund · '.$o->number, "order:{$o->id}:refund:{$bucket}", $o->id,
                             $bucket === 'bonus' ? $expiry : null);

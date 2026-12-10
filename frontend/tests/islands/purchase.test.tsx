@@ -188,6 +188,55 @@ describe("checkout", () => {
     expect(calls.some((c) => c.url.endsWith("/api/me/limits/skip"))).toBe(true);
   });
 
+  it("after the payment page couldn't open, trying again starts a new order (never 'This order was closed')", async () => {
+    let first = true;
+    const calls: { url: string; body: any }[] = [];
+    document.cookie = "XSRF-TOKEN=tok";
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body ? JSON.parse(String(init.body)) : null;
+      calls.push({ url, body });
+      if (url.includes("csrf-cookie")) return new Response(null, { status: 204 });
+      if (url.endsWith("/api/basket/price")) return Response.json(priced(500, false));
+      if (url.endsWith("/api/checkout")) {
+        if (first) { first = false; return Response.json({ message: "We couldn't open the payment page. Nothing has been taken — please try again.", code: "gateway_unavailable" }, { status: 503 }); }
+        return Response.json({ order: { number: "CP-12" }, next: "redirect", redirectUrl: "https://gateway-int.cashflows.com/z" });
+      }
+      return new Response("{}", { status: 404 });
+    }));
+    render(<CheckoutView buy="c1:20" walletPence={0} minCardPence={100} />);
+    fireEvent.click(await screen.findByTestId("pay"));
+    expect((await screen.findByRole("alert")).textContent).toContain("couldn't open the payment page");
+    fireEvent.click(screen.getByTestId("pay"));
+    await waitFor(() => expect(window.location.assign).toHaveBeenCalledWith("https://gateway-int.cashflows.com/z"));
+    const ids = calls.filter((c) => c.url.endsWith("/api/checkout")).map((c) => c.body.requestId);
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).not.toBe(ids[1]);
+  });
+
+  it("a double tap or a lost answer keeps the same request id, so it can't buy twice", async () => {
+    let first = true;
+    const calls: { url: string; body: any }[] = [];
+    document.cookie = "XSRF-TOKEN=tok";
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body ? JSON.parse(String(init.body)) : null;
+      calls.push({ url, body });
+      if (url.includes("csrf-cookie")) return new Response(null, { status: 204 });
+      if (url.endsWith("/api/basket/price")) return Response.json(priced(250, true));
+      if (url.endsWith("/api/checkout")) {
+        if (first) { first = false; throw new TypeError("Failed to fetch"); }
+        return Response.json({ order: { number: "CP-13" }, next: "play" });
+      }
+      return new Response("{}", { status: 404 });
+    }));
+    render(<CheckoutView buy="c1:10" walletPence={1250} minCardPence={100} />);
+    fireEvent.click(await screen.findByTestId("pay"));
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByTestId("pay"));
+    await waitFor(() => expect(window.location.assign).toHaveBeenCalledWith("/order/CP-13"));
+    const ids = calls.filter((c) => c.url.endsWith("/api/checkout")).map((c) => c.body.requestId);
+    expect(ids[0]).toBe(ids[1]);
+  });
+
   it("says before paying when only a debit card can be used (Voluntary Code 1.3)", async () => {
     stubApi(priced(500, false, { cardNote: "Instant wins can’t be paid by credit card: please use a debit card." }));
     render(<CheckoutView buy="c1:20" walletPence={0} minCardPence={100} />);

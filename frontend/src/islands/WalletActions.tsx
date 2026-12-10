@@ -6,7 +6,7 @@ import { Svg } from "./Svg";
 
 type IdCheck = "verified" | "pending" | "rejected" | "needed";
 
-export default function WalletActions({ minDepositPence, maxTopUpPence, minWithdrawalPence, withdrawablePence, blocked, idCheck: initialIdCheck, idCheckNote, suggestPence = null }: { minDepositPence: number; maxTopUpPence: number; minWithdrawalPence: number; withdrawablePence: number; blocked: string | null; idCheck: IdCheck; idCheckNote: string | null; suggestPence?: number | null }) {
+export default function WalletActions({ minDepositPence, maxTopUpPence, minWithdrawalPence, withdrawablePence: initialWithdrawable, blocked, idCheck: initialIdCheck, idCheckNote, suggestPence = null }: { minDepositPence: number; maxTopUpPence: number; minWithdrawalPence: number; withdrawablePence: number; blocked: string | null; idCheck: IdCheck; idCheckNote: string | null; suggestPence?: number | null }) {
   const presets = [500, 1000, 2000, 5000].filter((p) => p >= minDepositPence && p <= maxTopUpPence);
   const [amount, setAmount] = useState<number | null>(presets[2] ?? presets[0] ?? minDepositPence);
   // Coming from checkout with a shortfall: the amount that covers it, typed in for the player to confirm.
@@ -19,6 +19,8 @@ export default function WalletActions({ minDepositPence, maxTopUpPence, minWithd
   const [bank, setBank] = useState({ accountName: "", sortCode: "", accountNumber: "" });
   const [wErr, setWErr] = useState<Record<string, string>>({});
   const [idCheck, setIdCheck] = useState<IdCheck>(initialIdCheck);
+  // What's left to withdraw after a request in this visit (the money leaves the winnings balance at once).
+  const [withdrawablePence, setWithdrawable] = useState(initialWithdrawable);
   const [docs, setDocs] = useState<{ photoId: File | null; proofOfAddress: File | null }>({ photoId: null, proofOfAddress: null });
   const [sending, setSending] = useState(false);
   const chosen = custom ? parsePounds(custom) : amount;
@@ -43,6 +45,7 @@ export default function WalletActions({ minDepositPence, maxTopUpPence, minWithd
     setSending(true);
     try {
       await api("/api/me/withdrawals", { json: { amountPence: p, ...bank } });
+      setWithdrawable((w) => Math.max(0, w - p));
       setWMsg({ ok: true, text: "Request sent. We aim to pay it to your bank within 5 working days, and we’ll email you when it’s on its way." });
       setWAmount(""); setBank({ accountName: "", sortCode: "", accountNumber: "" });
     } catch (e) {

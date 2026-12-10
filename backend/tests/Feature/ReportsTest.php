@@ -135,6 +135,41 @@ class ReportsTest extends TestCase
         $this->assertSame(['matched', 'amount', 'unmatched'], SettlementLine::query()->orderBy('id')->pluck('match')->all());
     }
 
+    /**
+     * A real export's headers: "Settlement Amount" came before "Settlement Date", and the date was read from the
+     * amount column. Long references broke the save on MySQL. The best match for each column wins now.
+     */
+    public function test_settlement_columns_are_found_by_their_best_match_and_long_values_fit(): void
+    {
+        $c = $this->competition('draw', ['price_pence' => 100, 'max_tickets' => 1000, 'max_per_person' => 1000]);
+        $o = $this->sale($this->player(), $c, 10, 'card');
+        $long = str_repeat('X', 150);
+        $csv = 'Merchant Order Reference,Settlement Amount,Settlement Date,Payment Job Reference
+'
+            ."{$o->number},10.00,22/11/2026,{$o->gateway_ref}
+"
+            ."{$long},3.00,23/11/2026,{$long}
+";
+        $r = app(Settlements::class)->import($csv);
+        $this->assertSame([2, 1], [$r['lines'], $r['matched']]);
+        $lines = SettlementLine::query()->orderBy('id')->get();
+        $this->assertSame(['2026-11-22', '2026-11-23'], $lines->map(fn ($l) => Carbon::parse($l->settled_on)->toDateString())->all());
+        $this->assertSame($o->gateway_ref, $lines[0]->reference);
+        $this->assertSame(1000, $lines[0]->amount_pence);
+        $this->assertSame(80, strlen($lines[1]->reference));
+    }
+
+    /** The finance figures' settled money is for UK days: just after midnight in summer, yesterday's isn't today's. */
+    public function test_settled_money_today_is_for_the_uk_day(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-07-15 00:30', 'Europe/London'));
+        SettlementLine::query()->create(['batch' => 'b', 'reference' => 'R1', 'amount_pence' => 500, 'settled_on' => '2026-07-14', 'match' => 'unmatched']);
+        SettlementLine::query()->create(['batch' => 'b', 'reference' => 'R2', 'amount_pence' => 700, 'settled_on' => '2026-07-15', 'match' => 'unmatched']);
+        [$from, $to] = app(Reports::class)->range('today');
+        $this->assertSame(700, app(Reports::class)->finance($from, $to)['settled']);
+        Carbon::setTestNow();
+    }
+
     public function test_segments_include_only_opted_in_players_who_can_play(): void
     {
         $c = $this->competition('draw', ['price_pence' => 100, 'max_tickets' => 1000, 'max_per_person' => 1000]);

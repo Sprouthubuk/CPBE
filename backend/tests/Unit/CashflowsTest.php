@@ -27,6 +27,25 @@ class CashflowsTest extends TestCase
         $this->assertNull($a->matches('JOB-123', 'CP-ABCD1234', 1250));
     }
 
+    public function test_the_card_type_is_read_from_the_payment_that_was_paid(): void
+    {
+        // An earlier declined debit card, then a credit card that paid: it's the credit card that counts.
+        $a = CashflowsGateway::parse(['data' => [
+            'reference' => 'JOB-1', 'status' => 'Paid', 'order' => ['orderNumber' => 'CP-ABCD1234'], 'amountToCollect' => '5.00',
+            'payments' => [
+                ['reference' => 'P-1', 'status' => 'Failed', 'paymentMethod' => ['card' => ['cardType' => 'DEBIT', 'cardToken' => 'tok-debit']]],
+                ['reference' => 'P-2', 'status' => 'Paid', 'paymentMethod' => ['card' => ['cardType' => 'CREDIT', 'cardToken' => 'tok-credit']]],
+            ],
+        ]]);
+        $this->assertSame(['credit', 'tok-credit'], [$a->cardType, $a->cardToken]);
+    }
+
+    public function test_a_refund_field_is_never_mistaken_for_the_card_type(): void
+    {
+        $a = CashflowsGateway::parse($this->job(['isRefundable' => true, 'refundedAmount' => '0.00']));
+        $this->assertSame('credit', $a->cardType);
+    }
+
     public function test_refuses_anything_that_does_not_match_or_is_missing(): void
     {
         $a = CashflowsGateway::parse($this->job());

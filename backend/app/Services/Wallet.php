@@ -155,6 +155,25 @@ final class Wallet
         }
     }
 
+    /**
+     * What an order still holds from each balance, from the ledger: its spends less anything given back (a closed order's
+     * release). A card paid after closing whose wallet part couldn't be taken again holds nothing.
+     *
+     * @return array{deposit:int, bonus:int, winnings:int}
+     */
+    public function heldByOrder(Order $order): array
+    {
+        $rows = LedgerEntry::query()->where('order_id', $order->id)->where('user_id', $order->user_id)
+            ->where(fn ($q) => $q->where('reference', 'like', "order:{$order->id}:spend:%")
+                ->orWhere('reference', 'like', "order:{$order->id}:late-spend:%")
+                ->orWhere('reference', 'like', "order:{$order->id}:membership:%")
+                ->orWhere('reference', 'like', "order:{$order->id}:release:%"))
+            ->selectRaw("bucket, SUM(CASE WHEN direction = 'debit' THEN amount_pence ELSE -amount_pence END) AS total")
+            ->groupBy('bucket')->pluck('total', 'bucket');
+
+        return ['deposit' => max(0, (int) ($rows['deposit'] ?? 0)), 'bonus' => max(0, (int) ($rows['bonus'] ?? 0)), 'winnings' => max(0, (int) ($rows['winnings'] ?? 0))];
+    }
+
     /** Take winnings for a withdrawal request. */
     public function debitWinnings(User $user, int $pence, string $reason, string $reference): LedgerEntry
     {

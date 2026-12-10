@@ -120,9 +120,14 @@ final class CashflowsGateway implements PaymentGateway
         $number = self::find($inner, '/^ordernumber$/i');
         $amount = self::find($inner, '/^(amounttocollect|amountcollected|paidamount|amount)$/i');
         $currency = self::find($inner, '/^currency$/i');
-        $funding = self::find($inner, '/(fund|cardtype|cardcategory|card_type)/i');
+        // The card facts come from the payment that was paid (an earlier declined card mustn't count), then the job.
+        // Only a text value saying credit or debit is a card type (never e.g. "isRefundable": true).
+        $isFunding = fn ($v) => is_string($v) && preg_match('/credit|debit/i', $v) === 1;
+        $funding = ($paid ? self::find($paid, '/^(?!.*refund).*(fund|cardtype|cardcategory|card_type)/i', 0, $isFunding) : null)
+            ?? self::find($inner, '/^(?!.*refund).*(fund|cardtype|cardcategory|card_type)/i', 0, $isFunding);
         // A stable card identifier, if Cashflows sends one (to be confirmed in the sandbox): never a card number.
-        $token = self::find($inner, '/^(cardtoken|cardfingerprint|fingerprint|paymentmethodtoken|tokenid)$/i');
+        $tokenRe = '/^(cardtoken|cardfingerprint|fingerprint|paymentmethodtoken|tokenid)$/i';
+        $token = ($paid ? self::find($paid, $tokenRe) : null) ?? self::find($inner, $tokenRe);
 
         return new GatewayAnswer(
             is_string($job) && $job !== '' ? $job : null,
@@ -136,18 +141,18 @@ final class CashflowsGateway implements PaymentGateway
     }
 
     /** The first scalar whose key matches, nearest the top first. */
-    private static function find(array $obj, string $re, int $depth = 0): mixed
+    private static function find(array $obj, string $re, int $depth = 0, ?\Closure $accept = null): mixed
     {
         if ($depth > 4) {
             return null;
         }
         foreach ($obj as $k => $v) {
-            if (is_scalar($v) && is_string($k) && preg_match($re, $k)) {
+            if (is_scalar($v) && is_string($k) && preg_match($re, $k) && ($accept === null || $accept($v))) {
                 return $v;
             }
         }
         foreach ($obj as $v) {
-            if (is_array($v) && ($hit = self::find($v, $re, $depth + 1)) !== null) {
+            if (is_array($v) && ($hit = self::find($v, $re, $depth + 1, $accept)) !== null) {
                 return $hit;
             }
         }

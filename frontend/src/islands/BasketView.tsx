@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, errorText } from "../lib/api";
-import { addBundle, addLines, onBasketChange, readBasket, removeFromBasket, setQuantity, upgradeLine } from "../lib/basket";
+import { addBundle, addLines, dropCompetitions, onBasketChange, readBasket, removeFromBasket, setQuantity, upgradeLine } from "../lib/basket";
 import { trackAddToCart } from "../lib/consent";
 import { lineMakeup } from "../lib/bundles";
 import { formatMoney } from "../lib/money";
@@ -44,7 +44,14 @@ export default function BasketView({ signedIn, vaultCase = false }: { signedIn: 
     if (!lines.length) { setPriced(null); return; }
     let live = true;
     api<PricedBasket>("/api/basket/price", { json: { lines, promoCode: promoApplied } })
-      .then((p) => { if (live) { setPriced(p); setError(null); } })
+      .then((p) => {
+        if (!live) return;
+        // A competition the server no longer knows (it has no line, only "no longer available") can't be removed
+        // from the page, and would block the checkout for good: take it out, and the basket is priced again.
+        const gone = p.problems.length ? lines.map((l) => l.competitionId).filter((id) => !p.lines.some((pl) => pl.competitionId === id)) : [];
+        if (gone.length) { dropCompetitions([...new Set(gone)]); return; }
+        setPriced(p); setError(null);
+      })
       .catch((e) => live && setError(errorText(e)));
     return () => { live = false; };
   }, [lines, promoApplied]);

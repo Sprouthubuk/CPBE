@@ -20,6 +20,8 @@ export default function OrderView({ number, initial }: { number: string; initial
   const [play, setPlay] = useState<PlayResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  // Still unconfirmed after every check (Cashflows slow, or a payment a person has to look at): say so plainly.
+  const [slow, setSlow] = useState(false);
   const polls = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -43,7 +45,10 @@ export default function OrderView({ number, initial }: { number: string; initial
       try {
         const o = await api<Order>(`/api/orders/${encodeURIComponent(number)}/return`, { json: {} });
         setOrder(o);
-        if ((o.status === "pending_payment" || o.status === "created") && polls.current < POLL_LIMIT) setTimeout(tick, POLL_MS);
+        if (o.status === "pending_payment" || o.status === "created") {
+          if (polls.current < POLL_LIMIT) setTimeout(tick, POLL_MS);
+          else setSlow(true);
+        }
       } catch (e) {
         if (polls.current < POLL_LIMIT) setTimeout(tick, POLL_MS);
         else setError(errorText(e));
@@ -72,6 +77,7 @@ export default function OrderView({ number, initial }: { number: string; initial
         <span className="spin" style={{ width: 32, height: 32 }} />
         <div className="h3">Confirming Your Payment…</div>
         <p className="p">This usually takes a few seconds. Please don’t pay again.</p>
+        {slow && !error && <div className="notice notice-y" role="status"><span>We’re still waiting to hear from the payment provider. We’ll email you as soon as it’s confirmed — please don’t pay again. Your order number is <b>{number}</b>.</span></div>}
         {error && <div className="notice notice-p" role="alert"><span>{error} Your order number is <b>{number}</b>.</span></div>}
       </div>
     );

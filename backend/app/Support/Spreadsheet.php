@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use OpenSpout\Common\Entity\Cell;
+use OpenSpout\Common\Entity\Cell\StringCell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Writer\XLSX\Writer as XlsxWriter;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -18,7 +20,8 @@ final class Spreadsheet
                 $w = new XlsxWriter;
                 $w->openToFile('php://output');
                 foreach ($rows as $r) {
-                    $w->addRow(Row::fromValues(array_map(fn ($v) => $v ?? '', $r)));
+                    // Text is always a text cell: OpenSpout would make "=..." a live formula (a player's name, say).
+                    $w->addRow(new Row(array_map(fn ($v) => is_string($v) && $v !== '' ? new StringCell($v, null) : Cell::fromValue($v ?? ''), $r)));
                 }
                 $w->close();
             }, $name, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Cache-Control' => 'no-store, private']);
@@ -27,8 +30,8 @@ final class Spreadsheet
         return response()->streamDownload(function () use ($rows) {
             $out = fopen('php://output', 'w');
             foreach ($rows as $r) {
-                // A cell starting with = + - @ could run as a formula in a spreadsheet: prefix it.
-                fputcsv($out, array_map(fn ($v) => is_string($v) && preg_match('/^[=+\-@]/', $v) ? "'".$v : $v, $r));
+                // A cell starting with = + - @ (or a tab or carriage return before one) could run as a formula: prefix it.
+                fputcsv($out, array_map(fn ($v) => is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'".$v : $v, $r));
             }
             fclose($out);
         }, $name, ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'no-store, private']);

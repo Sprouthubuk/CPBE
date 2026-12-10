@@ -138,7 +138,7 @@ final class Postal
             if ($byReference && ! (isset($r['email']) && ! isset($r['reference']))) {
                 // The reference decides the player and the competition; an optional "id" column is the provider's own id.
                 $at = $time($r['received_at'] ?? '');
-                $res = $at ? $this->logReference($r['reference'] ?? '', $at, $admin, ($r['id'] ?? '') !== '' ? 'csv:'.$r['id'] : null, 'csv')
+                $res = $at ? $this->logReference($r['reference'] ?? '', $at, $admin, ($r['id'] ?? '') !== '' ? self::providerRef('csv', $r['id']) : null, 'csv')
                     : ['status' => 'skipped', 'reason' => 'Missing received time.'];
                 if (! empty($res['duplicate'])) {
                     // The same envelope (same provider id) again: already dealt with, nothing new is entered.
@@ -169,6 +169,14 @@ final class Postal
         }
 
         return $out;
+    }
+
+    /** A provider's envelope id as stored (100 characters at most): a long id is kept as its fingerprint, still unique. */
+    public static function providerRef(string $source, string $id): string
+    {
+        $ref = $source.':'.$id;
+
+        return strlen($ref) <= 100 ? $ref : $source.':sha1:'.sha1($id);
     }
 
     /** "21/11/2026 14:30", "21/11/2026", "2026-11-21 14:30" or ISO, read as UK time (day first, never US order). */

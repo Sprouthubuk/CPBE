@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Filament\Resources\PromoCodes\Pages\EditPromoCode;
 use App\Models\BundleTier;
+use App\Models\Order;
 use App\Models\PromoCode;
+use App\Services\Orders;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
@@ -83,6 +85,25 @@ class PromoCodeRulesTest extends TestCase
         // Someone else can still use it, and the total count went up once.
         $this->assertSame(100, $this->price($this->player(), [['competitionId' => $c->id, 'quantity' => 10]], 'ONCE')['promo']['discountPence']);
         $this->assertSame(1, PromoCode::query()->where('code', 'ONCE')->value('uses'));
+    }
+
+    /**
+     * Deep scan: "first 100 players" counted only payments already made, so while one player was on the card page
+     * with the last use another could take it too (and more). Orders still being paid now count, and a closed one
+     * gives its use back.
+     */
+    public function test_the_overall_limit_counts_orders_still_being_paid(): void
+    {
+        $c = $this->competition('draw', ['price_pence' => 100, 'max_tickets' => 1000, 'max_per_person' => 1000]);
+        PromoCode::query()->create(['code' => 'LAST', 'percent_off' => 10, 'max_uses' => 1, 'active' => true]);
+        $a = $this->player();
+        $r = $this->actingAs($a)->postJson('/api/checkout', ['lines' => [['competitionId' => $c->id, 'quantity' => 10]], 'payWith' => 'card',
+            'promoCode' => 'LAST', 'requestId' => (string) Str::uuid()])->assertCreated();
+        $b = $this->player();
+        $this->assertNull($this->price($b, [['competitionId' => $c->id, 'quantity' => 10]], 'LAST')['promo'], 'the last use is being paid for');
+
+        app(Orders::class)->closeUnpaid(Order::query()->where('number', $r->json('order.number'))->firstOrFail(), 'cancelled');
+        $this->assertSame(100, $this->price($b, [['competitionId' => $c->id, 'quantity' => 10]], 'LAST')['promo']['discountPence'], 'given back');
     }
 
     public function test_a_code_can_include_bundles(): void
