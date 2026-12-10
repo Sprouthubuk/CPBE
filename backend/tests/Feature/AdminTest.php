@@ -180,7 +180,7 @@ class AdminTest extends TestCase
         // Shown in UK time; an opt-in with no date kept says so rather than guessing one.
         Livewire::test(EditUser::class, ['record' => $p->getKey()])->assertOk()
             ->assertSee('Marketing Consent')->assertSee('Agreed 12 Mar 2025, 10:00')->assertSee('Agreed, date not known')
-            ->fillForm(['first_name' => 'Pat'])->call('save')->assertHasNoFormErrors();
+            ->fillForm(['first_name' => 'Pat', 'change_reason' => 'Player asked'])->call('save')->assertHasNoFormErrors();
         $p->refresh();
         $this->assertSame('2025-03-12 10:00:00', $p->marketing_email_consent_at->toDateTimeString(), 'saving the form never changes a consent date');
         $this->assertNull($p->marketing_sms_consent_at);
@@ -189,7 +189,7 @@ class AdminTest extends TestCase
         Livewire::test(EditUser::class, ['record' => $q->getKey()])->assertSee('Not agreed');
     }
 
-    public function test_the_dashboard_shows_the_vault_nine_look_and_nothing_from_other_sites(): void
+    public function test_the_dashboard_shows_the_platform_look_and_nothing_from_other_sites(): void
     {
         $admin = $this->admin();
         $admin->saveAppAuthenticationSecret(app(AppAuthentication::class)->generateSecret());
