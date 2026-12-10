@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Competition;
 use App\Models\VaultCase;
 use App\Services\CompetitionState;
+use App\Services\PriceRules;
 use App\Services\Settings;
 use App\Services\VaultCases;
 use Illuminate\Http\JsonResponse;
@@ -52,7 +53,7 @@ class VaultCaseController extends Controller
             }
             $lines[] = [
                 'competitionId' => $c->id, 'slug' => $c->slug, 'title' => $c->title, ...$c->pictureFields(),
-                'soldPercent' => $c->show_sold_percent === false ? null : $state->soldPercent($c), 'unitPence' => $c->price_pence,
+                'soldPercent' => $c->show_sold_percent === false ? null : $state->soldPercent($c), 'unitPence' => app(PriceRules::class)->now($c)['unitPence'],
                 'bundleId' => $l['bundle_tier_id'], 'bundleLabel' => $l['bundle_label'], 'singles' => $l['singles'],
                 'paidQuantity' => $l['paid'], 'freeQuantity' => $l['free'], 'bonusQuantity' => $l['bonus'],
                 'tickets' => $l['paid'] + $l['free'] + $l['bonus'], 'linePence' => $l['line_pence'], 'notice' => $l['notice'] ?? null,

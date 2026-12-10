@@ -16,7 +16,16 @@ final class VaultCasePacker
 {
     public const MODES = ['surprise', 'big', 'most'];
 
-    public function __construct(private CompetitionState $state, private Bundles $bundles) {}
+    /** @var array<string, array{unitPence: int, releaseLeft: ?int}> each draw's price rules now (amendment 5), read once */
+    private array $now = [];
+
+    public function __construct(private CompetitionState $state, private Bundles $bundles, private PriceRules $rules) {}
+
+    /** The ticket price the competition page charges now: its price rules' price, not just the published one. */
+    private function unit(Competition $c): int
+    {
+        return ($this->now[$c->id] ??= $this->rules->now($c))['unitPence'];
+    }
 
     /**
      * Draws a box may use now, with their weights for $mode and how many tickets each can still take.
@@ -36,6 +45,11 @@ final class VaultCasePacker
             }
             $owner = $userId ? 'user:'.$userId : null;
             $room = $owner ? $this->state->canBuy($c, $owner) : max(0, $this->state->left($c) - $this->state->reserved($c));
+            // Only the tickets on sale so far when a rule releases them in stages (as the competition page sells them).
+            $release = ($this->now[$c->id] ??= $this->rules->now($c))['releaseLeft'];
+            if ($release !== null) {
+                $room = min($room, max(0, $release - $this->state->reserved($c)));
+            }
             if ($room < 1) {
                 continue;
             }
@@ -69,7 +83,7 @@ final class VaultCasePacker
         $n = min(count($pool), $rand->getInt($min, $max));
         $chosen = $this->pickWeighted($pool, $n, $rand);
         // Cheapest draws last, so leftovers are mopped up by the cheapest single tickets.
-        usort($chosen, fn ($a, $b) => $b['c']->price_pence <=> $a['c']->price_pence);
+        usort($chosen, fn ($a, $b) => $this->unit($b['c']) <=> $this->unit($a['c']));
 
         $lines = [];
         $left = $budget;
@@ -84,7 +98,7 @@ final class VaultCasePacker
         // Leftovers: more single tickets in the chosen draws, cheapest first, never over budget.
         foreach (array_reverse(array_keys($lines)) as $k) {
             $l = &$lines[$k];
-            $price = $l['competition']->price_pence;
+            $price = $this->unit($l['competition']);
             $extra = min(intdiv($left, $price), $l['room'] - $l['paid'] - $l['free']);
             if ($extra > 0) {
                 $l['paid'] += $extra;
@@ -119,20 +133,21 @@ final class VaultCasePacker
     /** The biggest bundle that fits the share (Bundles decides what's on sale), then single tickets. */
     private function buy(Competition $c, int $room, int $share, string $mode): array
     {
+        $unit = $this->unit($c);
         $bundle = null;
         foreach (array_reverse($this->bundles->available($c, $room)) as $b) {
-            if ($share >= $b['paid'] * $c->price_pence) {
+            if ($share >= $b['paid'] * $unit) {
                 $bundle = $b;
                 break;
             }
         }
         $paid = $bundle['paid'] ?? 0;
         $free = $bundle['free'] ?? 0;
-        $spent = $paid * $c->price_pence;
-        $singles = max(0, min(intdiv($share - $spent, $c->price_pence), $room - $paid - $free));
+        $spent = $paid * $unit;
+        $singles = max(0, min(intdiv($share - $spent, $unit), $room - $paid - $free));
 
         return ['competition' => $c, 'bundle' => $bundle ? ['id' => $bundle['tier']->id, 'label' => $bundle['label'], 'paid' => $paid, 'free' => $free] : null,
-            'singles' => $singles, 'paid' => $paid + $singles, 'free' => $free, 'linePence' => $spent + $singles * $c->price_pence];
+            'singles' => $singles, 'paid' => $paid + $singles, 'free' => $free, 'linePence' => $spent + $singles * $unit];
     }
 
     private function modeFactor(Competition $c, string $mode, int $room): float
@@ -147,9 +162,9 @@ final class VaultCasePacker
     /** The lowest effective price per ticket on offer: the biggest bundle that fits, or a single ticket. */
     private function bestPencePerTicket(Competition $c, int $room): float
     {
-        $best = (float) $c->price_pence;
+        $best = (float) $this->unit($c);
         foreach ($this->bundles->available($c, $room) as $b) {
-            $best = min($best, $b['paid'] * $c->price_pence / $b['total']);
+            $best = min($best, $b['paid'] * $this->unit($c) / $b['total']);
         }
 
         return $best;

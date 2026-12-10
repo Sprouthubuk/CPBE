@@ -38,13 +38,23 @@ final class Webhooks
     }
 
     /** Send what's due. Returns [sent, failed]. */
+    /**
+     * Deliveries started in one run stop after this many seconds (each can wait 10 seconds for an answer), so a run
+     * always ends well inside the scheduler's 10 minute lock and a second run never sends the same ones again.
+     */
+    public const RUN_SECONDS = 120;
+
     public function send(int $limit = 200): array
     {
         $sent = $failed = 0;
+        $stopAt = now()->addSeconds(self::RUN_SECONDS);
         if (! self::on()) {
             return [0, 0];
         }
         foreach (WebhookDelivery::query()->with('endpoint')->whereNull('delivered_at')->where('next_attempt_at', '<=', now())->orderBy('id')->limit($limit)->get() as $d) {
+            if (now()->gte($stopAt)) {
+                break; // the rest go next minute
+            }
             $body = json_encode(['id' => 'whd_'.$d->id, 'event' => $d->event, 'createdAt' => $d->created_at->toIso8601ZuluString(), 'data' => $d->payload],
                 JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
             $status = 0;
