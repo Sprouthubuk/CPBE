@@ -7,6 +7,7 @@ use App\Models\Setting;
 use App\Models\WebhookEndpoint;
 use App\Services\DataExport;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -51,6 +52,29 @@ class DataExportTest extends TestCase
         $this->assertSame(1, $manifest['tables']['competitions']['rows']);
         $this->assertStringContainsString($c->slug, $z->getFromName('competitions.jsonl'));
         $this->assertStringContainsString('exports/', (string) Setting::get('data_export_last'));
+    }
+
+    /**
+     * On a Forge server one database user sees every site's database, and Laravel's table list covers them all: the
+     * export listed other databases' tables and failed (or doubled tables). Only this site's database is exported.
+     */
+    public function test_only_this_sites_database_is_exported(): void
+    {
+        if (DB::getDriverName() !== 'sqlite') {
+            // MySQL: the list is this database's own tables, once each (whatever else the user can see).
+            $own = array_map(fn ($r) => array_values((array) $r)[0], DB::select('SHOW TABLES'));
+            $tables = app(DataExport::class)->tables();
+            $this->assertSame($tables, array_values(array_unique($tables)));
+            $this->assertEmpty(array_diff($tables, $own));
+
+            return;
+        }
+        DB::statement("ATTACH DATABASE ':memory:' AS other_site");
+        DB::statement('CREATE TABLE other_site.their_orders (id INTEGER PRIMARY KEY)');
+        $tables = app(DataExport::class)->tables();
+        $this->assertNotContains('their_orders', $tables);
+        $this->assertSame($tables, array_values(array_unique($tables)));
+        $this->assertContains('users', $tables);
     }
 
     public function test_a_password_encrypts_the_export_and_a_storage_failure_is_reported(): void
