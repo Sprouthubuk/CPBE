@@ -163,7 +163,7 @@ export default function VaultCaseBuilder({ chipsPence, minPence, maxPence, avail
                 <img src={l.imageSmall} alt="" width={48} height={48} loading="lazy" />
                 <div className="gbx-line-txt">
                   <a href={`/competitions/${l.slug}`}>{l.title}</a>
-                  <span className="hint">{l.tickets.toLocaleString("en-GB")} tickets{l.bundleLabel ? ` · ${l.bundleLabel}` : ""}{l.bonusQuantity > 0 ? ` · +${l.bonusQuantity} bonus` : ""} · {l.soldPercent}% sold</span>
+                  <span className="hint">{l.tickets.toLocaleString("en-GB")} tickets{l.bundleLabel ? ` · ${l.bundleLabel}` : ""}{l.bonusQuantity > 0 ? ` · +${l.bonusQuantity} bonus` : ""}{l.soldPercent !== null ? ` · ${l.soldPercent}% sold` : ""}</span>
                   {l.notice && <span className="hint" style={{ color: "var(--green)" }}>{l.notice}</span>}
                 </div>
                 <b>{formatMoney(l.linePence)}</b>

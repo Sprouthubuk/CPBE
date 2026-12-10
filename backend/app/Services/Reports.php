@@ -707,7 +707,7 @@ class Reports
     public function orderRows(Carbon $from, Carbon $to, bool $people = true): array
     {
         $rows = [['Order', 'Type', 'Status', 'Paid (UK)', $people ? 'Player email' : 'Player', 'Total £', 'Card £', 'Wallet cash £', 'Bonus £', 'Winnings £', 'Discount £', 'Promo code', 'Channel', 'Tickets']];
-        Order::query()->with('user:id,email', 'lines')->whereIn('status', ['paid', 'refunded'])->whereBetween('paid_at', [$from, $to])->orderBy('paid_at')
+        Order::query()->with('user:id,email', 'lines')->whereIn('status', ['paid', 'refunded'])->whereBetween('paid_at', [$from, $to])->orderBy('paid_at')->orderBy('id')
             ->chunk(500, function ($orders) use (&$rows, $people) {
                 foreach ($orders as $o) {
                     $rows[] = [$o->number, $o->order_type, $o->status, $o->paid_at?->timezone('Europe/London')->format('Y-m-d H:i'),

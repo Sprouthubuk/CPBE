@@ -130,7 +130,10 @@ class CompetitionResource extends Resource
                 TextInput::make('min_tickets')->label('Minimum tickets per order')->integer()->minValue(1)->default(1)->required()->disabled($locked)
                     ->lte('max_tickets')->helperText('E.g. 100 on a 1p competition for a £1 minimum.'),
                 DateTimePicker::make('opens_at')->label('Opens (UK time)')->timezone('Europe/London')->seconds(false)->disabled($locked),
-                DateTimePicker::make('closes_at')->label('Closes (UK time)')->timezone('Europe/London')->seconds(false)->required()->after('now')->disabled($locked),
+                DateTimePicker::make('closes_at')->label('Closes (UK time)')->timezone('Europe/London')->seconds(false)->required()->disabled($locked)
+                    // Disabled fields are still validated: once published (and certainly once closed) the date is fixed, so only a
+                    // draft must close in the future, or no other change could be saved after the close.
+                    ->rules(fn (?Competition $record) => $record?->verity_ref ? [] : ['after:now']),
                 Money::input('cash_alternative_pence', 'Cash alternative'),
                 TagsInput::make('presets')->label('Ticket buttons')->placeholder('e.g. 50')->nestedRecursiveRules(['integer', 'min:1'])
                     ->helperText('Quick-pick amounts on the competition page. Empty: 5, 10, 25, 50 (1, 5, 10, 25 for draws).')->columnSpan(2),

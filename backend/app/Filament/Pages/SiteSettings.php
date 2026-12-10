@@ -103,7 +103,7 @@ class SiteSettings extends Page
             Section::make('Site')->columns(2)->components([
                 TextInput::make('featured_slug')->label('Featured competition (web address name)')->alphaDash(),
                 TextInput::make('support_email')->email(),
-                TextInput::make('instagram_url')->url()->prefix('https://')->rule('starts_with:https://'),
+                TextInput::make('instagram_url')->url()->rule('starts_with:https://'),
                 TextInput::make('facebook_url')->url()->rule('starts_with:https://'),
                 TextInput::make('whatsapp_url')->label('WhatsApp VIP group link')->url()->rule('starts_with:https://'),
                 TextInput::make('tiktok_url')->label('TikTok')->url()->rule('starts_with:https://'),

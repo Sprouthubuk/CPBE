@@ -243,4 +243,25 @@ class VaultCaseTest extends TestCase
         }
         $this->assertLessThanOrEqual(40, $held, 'boxes never hold more than the draw has');
     }
+
+    public function test_a_box_uses_the_price_and_tickets_on_sale_the_competitions_rules_give_now(): void
+    {
+        // Full-coverage audit: the box priced at the base price while the competition page charged the rule's price.
+        $a = $this->draw(100, 50000);
+        $a->priceRules()->create(['name' => 'Final Hours', 'trigger' => 'always', 'price_pence' => 120]);
+        $b = $this->draw(100, 40000);
+        $b->priceRules()->create(['name' => 'First Release', 'trigger' => 'always', 'release_pct' => 1]); // 20 of 2,000 on sale
+        foreach (range(1, 6) as $seed) {
+            $box = $this->packer()->pack(5000, 'surprise', null, $seed);
+            $this->assertLessThanOrEqual(5000, $box['totalPence']);
+            foreach ($box['lines'] as $l) {
+                if ($l['competition']->id === $a->id) {
+                    $this->assertSame($l['paid'] * 120, $l['linePence'], "seed {$seed}");
+                }
+                if ($l['competition']->id === $b->id) {
+                    $this->assertLessThanOrEqual(20, $l['paid'] + $l['free'], "seed {$seed}: only the tickets on sale");
+                }
+            }
+        }
+    }
 }

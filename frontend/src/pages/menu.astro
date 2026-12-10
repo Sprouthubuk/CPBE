@@ -5,8 +5,15 @@ import { formatMoney } from "../lib/money";
 const me = Astro.locals.me;
 const main = [["Home", "/", "home"], ["All Competitions", "/competitions", "grid"], ["Instant Winners", "/instant-winners", "trophy"], ["Draw Winners", "/winners", "trophy"], ["Entry Lists", "/entry-lists", "list"]];
 const help = [["How It Works", "/how-it-works", "info"], ["FAQs", "/faq", "help"], ["Free Postal Entry", "/free-entry", "mail"], ["Contact Us", "/contact", "mail"], ["Safer Play", "/account/safer-play", "shield"]];
-const ref = Astro.request.headers.get("referer");
-const back = ref && new URL(ref).host === Astro.url.host ? new URL(ref).pathname : "/";
+// Back to where they came from on this site; a missing, foreign or broken Referer goes home.
+const back = (() => {
+  try {
+    const ref = new URL(Astro.request.headers.get("referer") ?? "");
+    return ref.host === Astro.url.host ? ref.pathname : "/";
+  } catch {
+    return "/";
+  }
+})();
 ---
 <Layout title="Menu" header="menu" headerBack={back} bottomNav={false} footer={false} noindex>
   <section style="padding:16px 0 32px"><div class="wrap stack g16">

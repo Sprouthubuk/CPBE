@@ -2,6 +2,7 @@
 import Layout from "../../layouts/Layout.astro";
 import Icon from "../../components/Icon.astro";
 import type { CompetitionSummary, EntryRow } from "../../lib/types";
+import { clamp, DESCRIPTION_MAX } from "../../lib/seo";
 const slug = Astro.params.slug!;
 const q = (Astro.url.searchParams.get("q") ?? "").replace(/\D/g, "").slice(0, 8);
 const page = Math.max(1, Number(Astro.url.searchParams.get("page") ?? 1) || 1);
@@ -9,7 +10,7 @@ const res = await Astro.locals.api.maybe<{ competition: CompetitionSummary; data
 if (!res) return Astro.rewrite("/404");
 const { competition: c, data: rows, hasMore } = res;
 ---
-<Layout title={`Entry List — ${c.title}`} active="entry-lists">
+<Layout title={`Entry List — ${c.title}`} active="entry-lists" description={clamp(`Every confirmed ticket in ${c.title}, with its ticket number and a masked name, published from the first sale. Free postal entries included.`, DESCRIPTION_MAX)}>
   <section class="sec" style="padding-top:20px"><div class="mid stack g16">
     <a href="/entry-lists" class="row g8" style="color:#C9D3CE;text-decoration:none;font-weight:800;font-size:14px;min-height:44px"><Icon name="back" size={18} />All Entry Lists</a>
     <div class="card card-cy card-p stack g12">

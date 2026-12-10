@@ -78,41 +78,45 @@ class AccountController extends Controller
         abort_if($d === [], 422, 'Choose a limit.');
         $u = $r->user();
         $u->forceFill(['limits_prompted_at' => $u->limits_prompted_at ?? now()])->save();
-        $l = $u->limits()->firstOrCreate([]);
-        if (array_key_exists('weeklyDepositPence', $d)) {
-            $new = $d['weeklyDepositPence'];
-            $current = $l->weekly_deposit_pence;
-            if ($current === null ? $new !== null : ($new !== null && $new <= $current)) {
-                $l->forceFill(['weekly_deposit_pence' => $new, 'pending_weekly_deposit_pence' => null, 'pending_remove' => false])->save();
-            } elseif ($new !== $current) {
-                $l->forceFill(['pending_weekly_deposit_pence' => $new, 'pending_remove' => $new === null, 'pending_applies_at' => now()->addDay()])->save();
+        DB::transaction(function () use ($d, $u) {
+            $u->limits()->firstOrCreate([]);
+            // One change at a time per player, and never at the same moment as housekeeping applying a waiting raise.
+            $l = $u->limits()->lockForUpdate()->firstOrFail();
+            if (array_key_exists('weeklyDepositPence', $d)) {
+                $new = $d['weeklyDepositPence'];
+                $current = $l->weekly_deposit_pence;
+                if ($current === null ? $new !== null : ($new !== null && $new <= $current)) {
+                    $l->forceFill(['weekly_deposit_pence' => $new, 'pending_weekly_deposit_pence' => null, 'pending_remove' => false])->save();
+                } elseif ($new !== $current) {
+                    $l->forceFill(['pending_weekly_deposit_pence' => $new, 'pending_remove' => $new === null, 'pending_applies_at' => now()->addDay()])->save();
+                }
             }
-        }
-        // SOW 2.8: daily and monthly limits work the same way (pending changes wait in pending_limits).
-        foreach (['daily' => 'dailyDepositPence', 'monthly' => 'monthlyDepositPence'] as $period => $key) {
-            if (! array_key_exists($key, $d)) {
-                continue;
+            // SOW 2.8: daily and monthly limits work the same way (pending changes wait in pending_limits).
+            foreach (['daily' => 'dailyDepositPence', 'monthly' => 'monthlyDepositPence'] as $period => $key) {
+                if (! array_key_exists($key, $d)) {
+                    continue;
+                }
+                $new = $d[$key];
+                $col = "{$period}_deposit_pence";
+                $current = $l->$col;
+                $pending = $l->pending_limits ?? [];
+                if ($current === null ? $new !== null : ($new !== null && $new <= $current)) {
+                    unset($pending[$period]);
+                    $l->forceFill([$col => $new, 'pending_limits' => $pending ?: null])->save();
+                } elseif ($new !== $current) {
+                    $pending[$period] = $new;
+                    $l->forceFill(['pending_limits' => $pending, 'pending_applies_at' => now()->addDay()])->save();
+                }
             }
-            $new = $d[$key];
-            $col = "{$period}_deposit_pence";
-            $current = $l->$col;
-            $pending = $l->pending_limits ?? [];
-            if ($current === null ? $new !== null : ($new !== null && $new <= $current)) {
-                unset($pending[$period]);
-                $l->forceFill([$col => $new, 'pending_limits' => $pending ?: null])->save();
-            } elseif ($new !== $current) {
-                $pending[$period] = $new;
-                $l->forceFill(['pending_limits' => $pending, 'pending_applies_at' => now()->addDay()])->save();
+            $l->refresh();
+            if ($l->pending_limits || $l->pending_weekly_deposit_pence !== null || $l->pending_remove) {
+                // Voluntary Code 1.6: asking for a higher limit (it waits 24 hours) is a sign a person should look at.
+                HarmSignals::raise($u, 'limit_raised', 'Asked to raise or remove a spending limit.', now('Europe/London')->toDateString());
             }
-        }
-        $l->refresh();
-        if ($l->pending_limits || $l->pending_weekly_deposit_pence !== null || $l->pending_remove) {
-            // Voluntary Code 1.6: asking for a higher limit (it waits 24 hours) is a sign a person should look at.
-            HarmSignals::raise($u, 'limit_raised', 'Asked to raise or remove a spending limit.', now('Europe/London')->toDateString());
-        }
-        if (! $l->pending_limits && $l->pending_weekly_deposit_pence === null && ! $l->pending_remove) {
-            $l->forceFill(['pending_applies_at' => null])->save();
-        }
+            if (! $l->pending_limits && $l->pending_weekly_deposit_pence === null && ! $l->pending_remove) {
+                $l->forceFill(['pending_applies_at' => null])->save();
+            }
+        });
 
         return response()->json($this->present()->limits($u->refresh()));
     }

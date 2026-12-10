@@ -27,7 +27,9 @@ const OLD: [string, RegExp][] = [
   ["old slogan", new RegExp(j("ginor", "mous"), "i")],
   ["old fonts", new RegExp(j("Lili", "ta") + "|" + j("Nun", "ito"), "i")],
   // The second site this engine was copied from (CPBE is its own brand).
-  ["base site name", new RegExp(j("vault", " ?", "nine"), "i")],
+  ["base site name", new RegExp(j("vault", "[-_ ]?", "nine"), "i")],
+  // Its own promo wording (full-coverage audit).
+  ["base site promo", new RegExp(j("buyers ", "givv"), "i")],
   ["base site domain", new RegExp(j("vaultnine", "competitions"), "i")],
   // Also its names run together, such as animation names ("<prefix>up").
   ["base site prefix", new RegExp("\\b" + j("v", "9") + "[-_a-z]|\\b" + j("V", "9") + "-[A-Z0-9]")],

@@ -1,12 +1,16 @@
 import { defineConfig } from "astro/config";
 import node from "@astrojs/node";
 import react from "@astrojs/react";
-import fs from "node:fs";
+import { fileURLToPath } from "node:url";
+import { launchProblems } from "./launch-check.mjs";
 
-// A launch build (search indexing on) refuses to start while any company detail is still TBC.
-// The placeholder brand ("Brand Name") must be replaced everywhere before launch too.
-if (process.env.PUBLIC_SEARCH_INDEXING === "on" && /TBC|"Brand Name"/.test(fs.readFileSync(new URL("./src/lib/company.ts", import.meta.url), "utf8") + fs.readFileSync(new URL("./src/lib/seo.ts", import.meta.url), "utf8"))) {
-  throw new Error("Company details in src/lib/company.ts or the brand name are still placeholders: fill them in before launch (PUBLIC_SEARCH_INDEXING=on).");
+// A launch build (search indexing on) refuses to start while the placeholder brand ("Brand Name") is left anywhere in
+// the site, its emails or legal wording, or any company detail is still TBC (launch-check.mjs).
+if (process.env.PUBLIC_SEARCH_INDEXING === "on") {
+  const problems = launchProblems(fileURLToPath(new URL("..", import.meta.url)));
+  if (problems.length) {
+    throw new Error(`The brand or company details are still placeholders: fill them in before launch (PUBLIC_SEARCH_INDEXING=on).\n${problems.join("\n")}`);
+  }
 }
 
 const SITE = new URL(process.env.PUBLIC_SITE_URL || "http://localhost:4321");

@@ -60,6 +60,10 @@ describe("Refer a Friend", () => {
     const join = await f.page(`/join?ref=${mine.code}`);
     expect(join.html).toContain('data-testid="invite-banner"');
     expect(text(join.html)).toContain("Alex invited you");
+    // The terms the banner links to exist while Refer a Friend is on (full-coverage audit: they were a 404).
+    const terms = await f.page("/legal/referral-terms");
+    expect(terms.res.status).toBe(200);
+    expect(text(join.html)).toContain("you get 3 free tickets");
     expect((await f.api("/api/auth/register", { firstName: "Fran", lastName: "Friend", email: uniq(), password: "correct-horse", dateOfBirth: "1991-05-05", referralCode: mine.code, deviceId: "dev-test-1" })).status).toBe(201);
 
     const v = (await a.api("/api/me/referrals")).body.vouchers[0];

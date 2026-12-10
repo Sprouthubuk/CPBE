@@ -20,7 +20,7 @@ interface Props {
   noindex?: boolean;
   /** The picture shown when the page is shared (Facebook, WhatsApp); the logo when not given. */
   shareImage?: string | null;
-  /** Use this whole title in search results instead of "Title | Brand Name". */
+  /** Use this whole title in search results instead of "Title | " and the brand. */
   fullTitle?: string;
   /** Query keys that make a different page worth its own search result (e.g. ["type"] on /competitions). */
   canonicalKeys?: string[];
@@ -91,7 +91,10 @@ const verification = import.meta.env.PUBLIC_GOOGLE_SITE_VERIFICATION;
           input values are never translated. data-weglot-ok stays as a switch for any page that must opt out. */}
       <script is:inline data-weglot-key={Astro.locals.site.translation.weglotKey} data-weglot-ok="1">
         (function () {
-          var me = document.currentScript, key = me.dataset.weglotKey, ok = me.dataset.weglotOk === "1", started = false;
+          // Never on a page whose address holds an email or a live token (a password reset or email confirmation link):
+          // Weglot would receive the address. Same rule as the Meta and Google tags (consent.ts addressIsPrivate).
+          var me = document.currentScript, key = me.dataset.weglotKey, started = false;
+          var ok = me.dataset.weglotOk === "1" && !/[?&](token|email|signature)=/i.test(location.search);
           function start() {
             if (started || !ok) return;
             started = true;

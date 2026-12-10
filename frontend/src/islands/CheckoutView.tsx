@@ -116,7 +116,7 @@ export default function CheckoutView({ buy, walletPence, minCardPence, minDeposi
         <legend className="eyebrow" style={{ marginBottom: 8 }}>How would you like to pay?</legend>
         <label className="opt" style={!priced.walletCovers ? { opacity: 0.55 } : undefined}>
           <input type="radio" name="pay" checked={pay === "wallet"} disabled={!priced.walletCovers} onChange={() => setPay("wallet")} />
-          <span style={{ flex: 1 }}><b className="d" style={{ fontSize: 18 }}>Wallet</b><span className="hint" style={{ display: "block" }}>{formatMoney(walletPence)} available · {priced.walletCovers ? "instant, no card needed" : "not enough for this order"}</span></span>
+          <span style={{ flex: 1 }}><b className="d" style={{ fontSize: 18 }}>Wallet</b><span className="hint" style={{ display: "block" }}><span data-wg-notranslate="" translate="no">{formatMoney(walletPence)}</span> available · {priced.walletCovers ? "instant, no card needed" : "not enough for this order"}</span></span>
           {priced.walletCovers && <span className="tag tag-y">Fastest</span>}
         </label>
         {!priced.walletCovers && total > 0 && (() => {
@@ -132,7 +132,7 @@ export default function CheckoutView({ buy, walletPence, minCardPence, minDeposi
         {pay === "card" && walletPence > 0 && !priced.walletCovers && (
           <label className="row g12" style={{ padding: "6px 2px", cursor: "pointer" }}>
             <input type="checkbox" className="sw" checked={useWallet} onChange={(e) => setUseWallet(e.target.checked)} />
-            <span style={{ fontWeight: 700, fontSize: 14 }}>Use my {formatMoney(Math.min(walletPence, total))} wallet balance first</span>
+            <span style={{ fontWeight: 700, fontSize: 14 }}>Use my <span data-wg-notranslate="" translate="no">{formatMoney(Math.min(walletPence, total))}</span> wallet balance first</span>
           </label>
         )}
       </fieldset>

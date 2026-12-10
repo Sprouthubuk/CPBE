@@ -7,11 +7,14 @@ use App\Models\IdCheck;
 use App\Models\LedgerEntry;
 use App\Models\Order;
 use App\Models\OrderLine;
+use App\Models\PostalEntry;
 use App\Models\User;
 use App\Services\CompetitionState;
 use App\Services\PlayCheck;
 use App\Services\Wallet;
 use App\Tracking\MetaEvents;
+use Sprouthub\Verity\Models\Entry;
+use Sprouthub\Verity\Models\EntryGroup;
 use Sprouthub\Verity\Models\Winner;
 
 /** Me, WalletTransaction, TicketGroup, OrderView, Limits. */
@@ -79,15 +82,26 @@ final class AccountPresenter
             ->whereHas('competition', fn ($q) => $q->where('type', 'instant'))->sum('quantity');
     }
 
-    /** @return list<array<string, mixed>> TicketGroup[]: one per order line that was issued tickets. */
+    /**
+     * @return list<array<string, mixed>> TicketGroup[]: one per order line that was issued tickets, and one per free postal
+     *                                    entry (its result is known at once: there is no game to play), newest first.
+     */
     public function ticketGroups(User $u, string $tab, int $limit): array
     {
         $lines = OrderLine::query()->whereNotNull('tickets')->with(['competition.prizes', 'order'])
             ->whereHas('order', fn ($q) => $q->where('user_id', $u->id)->where('status', 'paid'))
             ->orderByDesc('id')->limit(1000)->get();
+        $postal = PostalEntry::query()->with('competition')->where('user_id', $u->id)->where('status', 'entered')
+            ->whereNotNull('entry_group_ref')->orderByDesc('id')->limit(1000)->get();
+        $all = $lines->map(fn (OrderLine $l) => [$l->order->paid_at ?? $l->order->created_at, fn () => $this->group($l, $u)])
+            ->concat($postal->map(fn (PostalEntry $p) => [$p->created_at, fn () => $this->postalGroup($p, $u)]))
+            ->sortByDesc(fn ($x) => $x[0]?->getTimestamp() ?? 0)->values();
         $out = [];
-        foreach ($lines as $line) {
-            $g = $this->group($line, $u);
+        foreach ($all as [, $make]) {
+            $g = $make();
+            if ($g === null) {
+                continue;
+            }
             $keep = match ($tab) {
                 'to-play' => $g['toPlay'] > 0,
                 'won' => $g['wonPence'] > 0 || $g['status'] === 'won',
@@ -107,10 +121,24 @@ final class AccountPresenter
 
     public function group(OrderLine $line, User $u): array
     {
-        $c = $line->competition;
-        $watched = $line->revealed_at !== null;
-        $wins = $watched ? $this->winsByTicket($c, $line->tickets ?? []) : [];
-        $all = $line->tickets ?? [];
+        return $this->groupFor($line->competition, $line->tickets ?? [], $line->revealed_at !== null, $line->order->number, false, $u);
+    }
+
+    /** A free postal entry's tickets, from Verity. Already played (instant wins are decided and paid when it's entered). */
+    private function postalGroup(PostalEntry $p, User $u): ?array
+    {
+        $group = EntryGroup::query()->where('reference', $p->entry_group_ref)->first();
+        if (! $group || ! $p->competition) {
+            return null;
+        }
+        $numbers = Entry::query()->where('entry_group_id', $group->id)->orderBy('number')->pluck('number')->map(fn ($n) => (int) $n)->all();
+
+        return $numbers ? $this->groupFor($p->competition, $numbers, true, null, true, $u) : null;
+    }
+
+    private function groupFor(Competition $c, array $all, bool $watched, ?string $orderNumber, bool $byPost, User $u): array
+    {
+        $wins = $watched ? $this->winsByTicket($c, $all) : [];
         // A preview, not every ticket (an order can hold thousands): the first ones plus every winner.
         // The full list is paged: GET /api/me/tickets/{order}/{competition}.
         $preview = array_slice($all, 0, self::TICKET_PREVIEW);
@@ -132,7 +160,8 @@ final class AccountPresenter
                 'id' => $c->id, 'slug' => $c->slug, 'title' => $c->title, 'type' => $c->type, ...$c->pictureFields(),
                 'drawAt' => $c->hasDraw() ? $c->closes_at->toIso8601ZuluString() : null, 'closesAt' => $c->closes_at->toIso8601ZuluString(), 'status' => $status,
             ],
-            'orderNumber' => $line->order->number,
+            'orderNumber' => $orderNumber,
+            'byPost' => $byPost,
             'tickets' => $tickets,
             'ticketCount' => count($all),
             'toPlay' => $toPlay,

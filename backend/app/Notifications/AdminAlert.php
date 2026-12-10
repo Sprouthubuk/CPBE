@@ -32,6 +32,12 @@ class AdminAlert extends Notification
         }
     }
 
+    /** Markdown's special characters escaped, so the line shows exactly as written. */
+    public static function plain(string $line): string
+    {
+        return preg_replace('/([\\\\`*_{}\[\]()#+!|<>~])/', '\\\\$1', $line);
+    }
+
     public function via(object $notifiable): array
     {
         return ['mail'];
@@ -40,8 +46,9 @@ class AdminAlert extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         $m = (new MailMessage)->subject('['.config('app.name').' Admin] '.$this->subject);
+        // Lines can hold what a player typed (their name): plain text, never Markdown (no links or formatting from them).
         foreach ($this->lines as $line) {
-            $m->line($line);
+            $m->line(self::plain($line));
         }
 
         return $m->action('Open The Admin', rtrim((string) config('app.url'), '/').$this->path)->salutation(config('app.name'));

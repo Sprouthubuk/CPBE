@@ -76,7 +76,7 @@ class PlayerProtection extends Page implements HasTable
                     ])
                     ->action(function (HarmFlag $f, array $data) {
                         if ($data['step'] === 'hold' && ! $f->user->on_hold_at) {
-                            $f->user->forceFill(['on_hold_at' => now(), 'on_hold_reason' => 'Player protection: '.$data['note']])->save();
+                            $f->user->forceFill(['on_hold_at' => now(), 'on_hold_reason' => mb_substr('Player protection: '.$data['note'], 0, 200)])->save();
                         }
                         $outcome = ['none' => 'No action', 'contacted' => 'Contacted', 'hold' => 'Put on hold'][$data['step']].' · '.$data['note'];
                         $f->forceFill(['reviewed_at' => now(), 'reviewed_by' => auth()->id(), 'outcome' => mb_substr($outcome, 0, 300)])->save();

@@ -201,7 +201,7 @@ rewardCreditPence, minPurchasePence }`). While off every route below is `404`.
 
 | Method | Path | Body → Returns |
 | --- | --- | --- |
-| GET | `/api/referrals/{code}` | `{ code, firstName }` of the referrer, for the join page; `404` for an unknown or closed account's code |
+| GET | `/api/referrals/{code}` | `ReferralInvite`: `{ code, firstName, offer }` of the referrer, for the join page; `offer` is what the friend gets from the referrer's scheme (or the settings with no schemes), `null` when no scheme applies; `404` for an unknown or closed account's code |
 | GET | `/api/me/referrals` | `MyReferrals`: `{ code, link, stats: { invited, qualified, rewards, leftThisMonth, cap }, rewardType, rewardTickets, rewardCreditPence, minPurchasePence, vouchers: Voucher[], friends: { name, status, joinedAt }[] }`; `scheme` (SOW 2.13: `{ name, qualifying: first_order\|any_order\|membership, minSpendPence, referrerReward, friendReward, endsAt }` or null), `schemeClosed`, and the player's `rewards` (`{ level: 0 friend · 1 referrer · 2+ further up, reward, status: given\|reversed, at }`) |
 | GET | `/api/me/vouchers/{id}/draws` | `{ data: CompetitionSummary[] }`: live draws the voucher can go into (% sold only); a draw whose promo ticket cap can't take the voucher is left out |
 | POST | `/api/me/vouchers/{id}/redeem` | `{ competitionId }` → `201 { order: { number, status } }`: a £0 order, tickets from Verity. `422` (`voucher_unavailable`, `voucher_draw`) or a play-check refusal |
@@ -239,7 +239,7 @@ refund within `referral_clawback_days` takes back unused rewards. `/r/{code}` on
 | GET | `/api/auth/email/verify/{id}/{hash}?expires&signature` | the signed link in the email; confirms and redirects to `/verify-email?status=verified` |
 | GET | `/api/me` | `Me` |
 | GET | `/api/me/wallet/transactions` | `{ data: WalletTransaction[] }` newest first |
-| GET | `/api/me/tickets?tab=active\|to-play\|won\|past&limit=` | `{ data: TicketGroup[] }`; outcomes hidden until watched |
+| GET | `/api/me/tickets?tab=active\|to-play\|won\|past&limit=` | `{ data: TicketGroup[] }`, newest first: one per order line and one per free postal entry (`byPost`, `orderNumber` null, its instant result shown at once); outcomes hidden until watched |
 | GET | `/api/me/tickets/{order}/{competitionId}?page=` | `TicketPage`: every ticket of one order line, 500 a page (a `TicketGroup` lists only the first 40 plus winners, with `ticketCount`) |
 | GET/POST | `/api/me/limits` | `Limits` / any of `{ dailyDepositPence, weeklyDepositPence, monthlyDepositPence }` → `Limits` (SOW 2.8: each over a rolling 1, 7 or 30 days; lowering is instant, raising or removing waits 24h and shows in `pending` for just the periods changing; refusals `daily_limit`, `spend_limit` (weekly), `monthly_limit`) |
 | POST | `/api/me/break` | `{ days }` → `Limits` (instant, no checks in front of it) |

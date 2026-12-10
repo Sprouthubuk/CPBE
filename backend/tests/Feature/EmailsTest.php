@@ -199,4 +199,12 @@ class EmailsTest extends TestCase
         $this->assertStringContainsString('#07090A', $html);
         $this->assertStringContainsString('background-color: #2FD36B', $html);
     }
+
+    public function test_an_admin_alert_never_turns_what_a_player_typed_into_a_link(): void
+    {
+        [, $html] = $this->render(new AdminAlert('ID to check', ['[Click here](https://evil.example/x) **Pat** has sent photo ID.'], '/admin/id-checks'), new AnonymousNotifiable);
+        $this->assertStringNotContainsString('href="https://evil.example', $html);
+        $this->assertStringNotContainsString('<strong>Pat</strong>', $html);
+        $this->assertStringContainsString('Click here', $html);
+    }
 }

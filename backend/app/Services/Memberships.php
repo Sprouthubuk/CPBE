@@ -60,7 +60,7 @@ class Memberships
         if (! $tier->active) {
             return 'This membership isn’t open to join right now.';
         }
-        if ($tier->max_members !== null && $tier->memberships()->whereIn('status', Membership::CURRENT)->count() >= $tier->max_members) {
+        if ($tier->max_members !== null && $this->placesTaken($tier, $user) >= $tier->max_members) {
             return 'This membership is full right now.';
         }
 
@@ -70,6 +70,17 @@ class Memberships
                 : 'This membership opens once you’ve spent £'.number_format($tier->min_spend_pence / 100, 2).' with us.',
             default => null,
         };
+    }
+
+    /**
+     * A tier's places taken: its members, and anyone else's join still on the payment page (an hour at most), so two
+     * players can't both pay for the last place.
+     */
+    public function placesTaken(MembershipTier $tier, ?User $except = null): int
+    {
+        return $tier->memberships()->where(fn ($q) => $q->whereIn('status', Membership::CURRENT)
+            ->orWhere(fn ($p) => $p->where('status', 'pending')->where('created_at', '>', now()->subHour())))
+            ->when($except, fn ($q) => $q->where('user_id', '!=', $except->id))->count();
     }
 
     public function lifetimeSpend(User $user): int
@@ -91,6 +102,11 @@ class Memberships
             $this->wallet->lock($user->id);
             if ($this->current($user)) {
                 throw new RefusedException('You already have a membership. Change it from your account.', 'membership_exists');
+            }
+            // Places are counted with the tier locked, so two players joining at once can't both take the last one.
+            $locked = MembershipTier::query()->lockForUpdate()->findOrFail($tier->id);
+            if ($locked->max_members !== null && $this->placesTaken($locked, $user) >= $locked->max_members) {
+                throw new RefusedException('This membership is full right now.', 'membership_ineligible');
             }
             $this->assertWallet($user, $payWith, $tier->price_pence);
             // An earlier unpaid attempt is replaced.
@@ -208,13 +224,14 @@ class Memberships
     public function stopFor(User $user, string $reason): void
     {
         Membership::query()->where('user_id', $user->id)->whereIn('status', [...Membership::CURRENT, 'pending'])
-            ->update(['status' => 'cancelled', 'ended_at' => now(), 'end_reason' => $reason, 'cancel_at_period_end' => false]);
+            ->update(['status' => 'cancelled', 'ended_at' => now(), 'end_reason' => mb_substr($reason, 0, 120), 'cancel_at_period_end' => false]);
     }
 
     /** An admin ends a membership at once (logged). */
     public function end(User $admin, Membership $m, string $reason): void
     {
-        $m->forceFill(['status' => 'cancelled', 'ended_at' => now(), 'end_reason' => 'admin: '.$reason])->save();
+        // end_reason holds 120 characters; the full reason is in the admin log.
+        $m->forceFill(['status' => 'cancelled', 'ended_at' => now(), 'end_reason' => mb_substr('admin: '.$reason, 0, 120)])->save();
         AdminAction::record($admin, 'membership.end', (string) $m->id, $reason);
     }
 

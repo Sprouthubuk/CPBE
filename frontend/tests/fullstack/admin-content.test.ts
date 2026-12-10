@@ -34,6 +34,17 @@ describe("Admin content on the real site", () => {
     }
     const acc = (await b.page("/account")).html;
     expect(acc).toMatch(/data-wg-notranslate translate="no">[^<]+<\/span><\/h1>/);
+    // Full-coverage audit: every balance and money figure about the player is kept out, not only the header's.
+    expect(acc).toMatch(/data-testid="wallet-total"[^>]*data-wg-notranslate/);
+    expect(acc).toMatch(/data-testid="total-won"[^>]*data-wg-notranslate/);
+    const wal = (await b.page("/account/wallet")).html;
+    expect(wal).toMatch(/data-testid="wallet-split"[^>]*data-wg-notranslate/);
+    expect(wal).toMatch(/data-testid="wallet-activity-amount"[^>]*data-wg-notranslate/);
+    // A page whose address carries an email or a live token (the password reset link) never starts Weglot, and the
+    // email it shows is kept out too.
+    const reset = await new Browser(site.origin).page("/reset-password?token=abc&email=pat%40example.com");
+    expect(reset.html).toMatch(/(token\|email\|signature)/);
+    expect(reset.html).toMatch(/data-wg-notranslate translate="no">pat@example.com</);
   });
 
   it("the winners page works with no winners yet and invents none", async () => {

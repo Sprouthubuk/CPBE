@@ -117,6 +117,18 @@ describe("account", () => {
       expect(res.headers.get("cache-control"), p).toContain("no-store");
     }
   });
+  it("a made-up top-up result in the wallet address is ignored, never shown as received", async () => {
+    const b = new Browser(site.origin);
+    await b.api("/api/auth/login", { email: "player@example.com", password: "password123" });
+    for (const v of ["paid", "failed", "pending", "CD-NOPE!"]) {
+      const t = text((await b.page(`/account/wallet?deposit=${encodeURIComponent(v)}`)).html);
+      expect(t, v).not.toMatch(/Top up received|didn’t go through|still confirming your top up/);
+    }
+  });
+  it("the menu works when the browser sends a broken Referer", async () => {
+    const res = await fetch(site.origin + "/menu", { headers: { Referer: "not a url" } });
+    expect(res.status).toBe(200);
+  });
   it("logging out ends the session", async () => {
     const b = new Browser(site.origin);
     await b.api("/api/auth/login", { email: "player@example.com", password: "password123" });

@@ -13,6 +13,7 @@ use App\Models\ReferralScheme;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\Voucher;
+use App\Notifications\ReferralRewarded;
 use App\Services\Loyalty;
 use App\Services\Memberships;
 use App\Services\Orders;
@@ -183,5 +184,54 @@ class ReferralSchemesTest extends TestCase
         $s = ReferralScheme::query()->where('name', 'Members Bring Members')->firstOrFail();
         $this->assertSame([['type' => 'tickets', 'amount' => 2]], array_values($s->levels));
         $this->get('/admin/referral-schemes')->assertOk()->assertSee('Members Bring Members');
+    }
+
+    public function test_the_reward_email_describes_each_sides_scheme_reward(): void
+    {
+        // The legacy settings say 2 free tickets: the email must follow the scheme, not them.
+        Setting::put('referral_reward_type', 'tickets');
+        Setting::put('referral_reward_tickets', '2');
+        $this->scheme();
+        $a = $this->player();
+        $f = $this->refer($a);
+        $this->buy($f, 500);
+
+        Notification::assertSentTo($a, ReferralRewarded::class, function (ReferralRewarded $n) use ($a) {
+            $mail = $n->toMail($a);
+
+            return $mail->subject === 'You’ve Unlocked £3.00 Bonus Credit!' && str_contains(implode(' ', $mail->introLines), '£3.00 bonus credit')
+                && $mail->actionUrl === rtrim((string) config('app.frontend_url'), '/').'/account/wallet';
+        });
+        Notification::assertSentTo($f, ReferralRewarded::class, fn (ReferralRewarded $n) => $n->toMail($f)->subject === 'You’ve Unlocked 5 Free Entries!');
+    }
+
+    public function test_no_reward_email_when_the_scheme_limit_was_reached_or_a_side_gets_nothing(): void
+    {
+        $s = $this->scheme(['total_cap' => 1, 'referrer_reward_type' => 'none', 'referrer_reward_amount' => 0]);
+        $a = $this->player();
+        $first = $this->refer($a);
+        $this->buy($first, 500);
+        Notification::assertSentTo($first, ReferralRewarded::class);
+        Notification::assertNotSentTo($a, ReferralRewarded::class, 'the referrer gets nothing in this scheme');
+
+        $second = $this->refer($a);
+        $this->buy($second, 500);
+        $this->assertSame('capped', Referral::query()->where('friend_id', $second->id)->value('status'));
+        Notification::assertNotSentTo($second, ReferralRewarded::class, 'the scheme limit was reached: nothing was given');
+        unset($s);
+    }
+
+    public function test_the_join_page_offer_follows_the_referrers_scheme(): void
+    {
+        Setting::put('referral_reward_type', 'credit');
+        $this->scheme(['friend_reward_type' => 'credit', 'friend_reward_amount' => 250, 'min_spend_pence' => 1000]);
+        $a = $this->player();
+        app(Referrals::class)->codeFor($a);
+        $offer = $this->getJson('/api/referrals/'.$a->refresh()->referral_code)->assertOk()->json('offer');
+        $this->assertSame(['friendReward' => '£2.50 bonus credit', 'qualifying' => 'first_order', 'minSpendPence' => 1000], $offer);
+
+        // No scheme lets this player refer (members only): they can still be named, but nothing is offered.
+        ReferralScheme::query()->update(['who_can_refer' => 'members']);
+        $this->assertNull($this->getJson('/api/referrals/'.$a->referral_code)->assertOk()->json('offer'));
     }
 }

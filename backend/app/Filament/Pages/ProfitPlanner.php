@@ -127,14 +127,19 @@ class ProfitPlanner extends Page
 
     private static function toModel(array $f): array
     {
-        $p = fn ($v) => (int) round(((float) str_replace(['£', ','], '', (string) $v)) * 100);
+        // What's typed is clamped to sensible ranges, so a stray "1e30" or a negative never breaks the sums (the
+        // planner multiplies these together in whole pence).
+        $num = fn ($v) => is_numeric($n = str_replace(['£', ',', '%', ' '], '', (string) $v)) && is_finite((float) $n) ? (float) $n : 0.0;
+        $p = fn ($v, int $maxPounds = 1_000_000) => (int) round(max(0, min($maxPounds, $num($v))) * 100); // pounds → pence
+        $n = fn ($v, int $max = 10_000_000) => (int) max(0, min($max, round($num($v))));
+        $pct = fn ($v, int $default = 0) => $n($v ?? $default, 100);
 
-        return ['prizeCost' => $p($f['prizeCost'] ?? 0), 'ticketPrice' => $p($f['ticketPrice'] ?? 0), 'maxTickets' => (int) ($f['maxTickets'] ?? 0),
-            'freeSharePct' => (int) ($f['freeSharePct'] ?? 0), 'promoSharePct' => (int) ($f['promoSharePct'] ?? 0), 'discountPct' => (int) ($f['discountPct'] ?? 0),
-            'marketing' => $p($f['marketing'] ?? 0), 'vatPct' => (int) ($f['vatPct'] ?? 0), 'feeBp' => (int) round(((float) ($f['feePct'] ?? 0)) * 100),
+        return ['prizeCost' => $p($f['prizeCost'] ?? 0), 'ticketPrice' => $p($f['ticketPrice'] ?? 0, 10_000), 'maxTickets' => $n($f['maxTickets'] ?? 0),
+            'freeSharePct' => $pct($f['freeSharePct'] ?? 0), 'promoSharePct' => $pct($f['promoSharePct'] ?? 0), 'discountPct' => $pct($f['discountPct'] ?? 0),
+            'marketing' => $p($f['marketing'] ?? 0), 'vatPct' => $pct($f['vatPct'] ?? 0), 'feeBp' => (int) round(max(0, min(100, $num($f['feePct'] ?? 0))) * 100),
             'feeFixed' => $p($f['feeFixed'] ?? 0), 'avgOrder' => $p($f['avgOrder'] ?? 0),
-            'guaranteedPrizes' => $p($f['guaranteedPrizes'] ?? 0), 'cashAltValue' => $p($f['cashAltValue'] ?? 0), 'cashAltSharePct' => (int) ($f['cashAltSharePct'] ?? 0),
-            'expectedSellPct' => (int) ($f['expectedSellPct'] ?? 80), 'targetMarginPct' => (int) ($f['targetMarginPct'] ?? 30), 'targetProfit' => $p($f['targetProfit'] ?? 0),
+            'guaranteedPrizes' => $p($f['guaranteedPrizes'] ?? 0), 'cashAltValue' => $p($f['cashAltValue'] ?? 0), 'cashAltSharePct' => $pct($f['cashAltSharePct'] ?? 0),
+            'expectedSellPct' => $pct($f['expectedSellPct'] ?? 80), 'targetMarginPct' => $pct($f['targetMarginPct'] ?? 30), 'targetProfit' => $p($f['targetProfit'] ?? 0),
             'donationFixed' => $p($f['donationFixed'] ?? 0), 'donationPerTicket' => $p($f['donationPerTicket'] ?? 0),
             'donationMilestones' => array_values(array_filter((array) ($f['donationMilestones'] ?? []), 'is_array'))];
     }

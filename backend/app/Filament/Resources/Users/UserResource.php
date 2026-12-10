@@ -82,6 +82,10 @@ class UserResource extends Resource
                 Toggle::make('name_hidden')->label('Show as "Anonymous" on the site')
                     ->helperText('For a player who asked not to be named: winners, winning numbers and entry lists show "Anonymous" (Terms 8.2).'),
             ]),
+            // Every change to a player's details is logged with a reason (the log names the fields, not the details).
+            Section::make('Reason For The Change')->visibleOn('edit')->components([
+                TextInput::make('change_reason')->label('Why are you changing these details?')->required()->maxLength(300)->dehydrated(false),
+            ]),
             // Read only: only the player changes their choices (or self-exclusion clears them).
             Section::make('Marketing Consent')->columns(2)->components([
                 TextEntry::make('marketing_email_shown')->label('Email')->state(fn (?User $record) => self::consent($record?->marketing_email, $record?->marketing_email_consent_at)),
@@ -123,7 +127,8 @@ class UserResource extends Resource
                 EditAction::make(),
                 ActionGroup::make([
                     self::reasoned('hold', 'Put on hold', fn (User $u) => ! $u->on_hold_at, function (User $u, string $reason) {
-                        $u->forceFill(['on_hold_at' => now(), 'on_hold_reason' => $reason])->save();
+                        // on_hold_reason holds 200 characters; the full reason is in the admin log.
+                        $u->forceFill(['on_hold_at' => now(), 'on_hold_reason' => mb_substr($reason, 0, 200)])->save();
                     }),
                     self::reasoned('release', 'Release hold', fn (User $u) => (bool) $u->on_hold_at, function (User $u) {
                         $u->forceFill(['on_hold_at' => null, 'on_hold_reason' => null])->save();

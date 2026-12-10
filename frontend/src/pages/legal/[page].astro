@@ -2,7 +2,9 @@
 import Layout from "../../layouts/Layout.astro";
 import Icon from "../../components/Icon.astro";
 import { ukDate } from "../../lib/time";
-const PAGES = [["terms", "Terms & Conditions"], ["free-entry", "Free Entry Terms"], ["privacy", "Privacy Policy"], ["cookies", "Cookie Policy"], ["complaints", "Complaints"], ["player-protection", "Responsible Play Policy"], ["website-terms", "Website Terms Of Use"]];
+// Refer a Friend's terms exist only while Refer a Friend is switched on (its page, join banner and emails link here).
+const PAGES = [["terms", "Terms & Conditions"], ["free-entry", "Free Entry Terms"], ["privacy", "Privacy Policy"], ["cookies", "Cookie Policy"], ["complaints", "Complaints"], ["player-protection", "Responsible Play Policy"], ["website-terms", "Website Terms Of Use"],
+  ...(Astro.locals.site.referrals ? [["referral-terms", "Refer A Friend Terms"]] : [])];
 const slug = Astro.params.page!;
 if (!PAGES.some(([s]) => s === slug)) return Astro.rewrite("/404");
 // The wording is edited in the admin. The backend stores it sanitised (no scripts, no styles, no event handlers).
@@ -16,6 +18,7 @@ const DESCRIPTIONS: Record<string, string> = {
   cookies: "The cookies Brand Name uses, what each one does, and how to accept, reject or change your choice.",
   complaints: "How to make a complaint to Brand Name, how we handle it and what to do if you are not happy with our answer.",
   "website-terms": "The terms for using the Brand Name website: accounts, our content, translation and links to other services.",
+  "referral-terms": "The terms for Brand Name's Refer A Friend offer: who can refer, what counts as a qualifying order, the rewards and their limits.",
   "player-protection": "How Brand Name follows the prize draw Voluntary Code: age checks, credit card limits, spending limits, breaks and how draws work.",
 };
 ---
@@ -26,7 +29,7 @@ const DESCRIPTIONS: Record<string, string> = {
       <div class="cp-rise"><div class="eyebrow">{page?.updatedAt ? `Last updated ${ukDate(page.updatedAt)}` : "Brand Name"}{page?.version ? ` · version ${page.version}` : ""}</div><h1 class="h1">{first}{" "}<span class="np">{rest.join(" ")}</span></h1></div>
       <div class="scrollx mob">{PAGES.map(([s, n]) => <a class={`chip ${s === slug ? "on" : ""}`} href={`/legal/${s}`}>{n}</a>)}</div>
       {page && page.headings.length > 2 && <details class="acd mob"><summary>On This Page <Icon name="down" /></summary><div class="ab stack g8">{page.headings.map((h) => <a class="tap" style="padding-left:0" href={`#${h.id}`}>{h.text}</a>)}</div></details>}
-      {page ? <article class="legal" set:html={page.html} /> : <div class="card empty">This page is being updated. Please check back soon or <a href="/contact">contact us</a>.</div>}
+      {page ? <article class="legal" set:html={page.html} /> : <div class="card empty">This page is being updated. Please check back soon or <a class="tap" href="/contact">contact us</a>.</div>}
     </div>
   </div></section>
 </Layout>

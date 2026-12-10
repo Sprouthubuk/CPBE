@@ -24,12 +24,10 @@ export function clamp(text: string, max: number): string {
   return `${(at > max * 0.6 ? cut.slice(0, at) : cut).replace(/[\s,.;:–-]+$/, "")}…`;
 }
 
-/** "Title | Brand Name", dropping the brand (then shortening) rather than going over. */
+/** "Title | " and the brand, dropping the brand (then shortening) rather than going over. */
 export function pageTitle(title: string): string {
   const withBrand = `${title} | ${BRAND}`;
-  if (withBrand.length <= TITLE_MAX) return withBrand;
-  const short = `${title} | Brand Name`;
-  return short.length <= TITLE_MAX ? short : clamp(title, TITLE_MAX);
+  return withBrand.length <= TITLE_MAX ? withBrand : clamp(title, TITLE_MAX);
 }
 
 const price = (pence: number) => formatPence(pence);
@@ -69,7 +67,6 @@ export function websiteLd(site: string): Json {
     "@type": "WebSite",
     "@id": `${site}/#website`,
     name: BRAND,
-    alternateName: "Brand Name",
     url: `${site}/`,
     inLanguage: "en-GB",
     publisher: { "@id": `${site}/#organization` },

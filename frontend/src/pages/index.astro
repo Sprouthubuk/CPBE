@@ -35,7 +35,7 @@ const loopOf = <T,>(items: T[], min = 8): T[] => (items.length ? Array.from({ le
 const winnersLoop = loopOf(winners);
 const s = site.socials;
 const community = [
-  s.whatsapp ? { t: "WhatsApp VIP", d: "Discount codes, buyers givvys and early access to every drop.", cta: "Join the VIP", href: s.whatsapp, hi: true } : null,
+  s.whatsapp ? { t: "WhatsApp VIP", d: "News, offers and first word on new competitions.", cta: "Join the VIP", href: s.whatsapp, hi: true } : null,
   s.facebook ? { t: "Facebook Group", d: "Live draws, winners and news.", cta: "Join the group", href: s.facebook, hi: false } : null,
   s.instagram ? { t: "Instagram", d: "Behind the scenes, unboxings and reels.", cta: "Follow", href: s.instagram, hi: false } : null,
   { t: "Email Club", d: "New comps and member news in your inbox. Tick the box when you join.", cta: "Join free", href: "/join", hi: false },
