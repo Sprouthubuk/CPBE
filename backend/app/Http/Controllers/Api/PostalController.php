@@ -41,7 +41,7 @@ class PostalController extends Controller
         ]);
         $results = [];
         foreach ($d['entries'] as $e) {
-            $res = $postal->logReference($e['reference'], Carbon::parse($e['receivedAt'])->utc(), null, 'provider:'.$e['id']);
+            $res = $postal->logReference($e['reference'], Carbon::parse($e['receivedAt'])->utc(), null, Postal::providerRef('provider', $e['id']));
             $results[] = ['id' => $e['id'], 'status' => $res['status'], 'reason' => $res['reason'], 'duplicate' => $res['duplicate'] ?? false];
         }
 
